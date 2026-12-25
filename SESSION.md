@@ -3245,3 +3245,12 @@ Erstes stabiles Release unter Arduino Core 3: `dev` → `main` über PR #132 (Co
 - **Threading:** `SensActCtrl/README.md` → Design-Entscheidungen sagt jetzt ausdrücklich, dass die `Registry` nicht threadsicher ist: `tick()` und jedes `add()`/`remove()` sowie Schreibzugriffe auf Aktoren und Regler aus einem anderen Task muss die Anwendung selbst mit einem rekursiven Mutex umklammern (BrewControl: `RegistryLock.h`). Eine Sperre in der Library bleibt offen (PLAN.md).
 - **Programm-Button:** Der PLAN-Punkt „anderen Button als Start hervorheben“ war schon umgesetzt: `ProgramCard.tsx` setzt `primary` für Start (idle/done), Fortsetzen (paused) und Weiter (awaiting, Freigabe); im Lauf bleibt Pause bewusst unauffällig. Der Eintrag ist entfernt, am Code hat sich nichts geändert.
 - **Webhook-Discovery zurückgestellt:** Der Punkt bleibt in PLAN.md, jetzt mit dem Vermerk, dass er an der Anbindung eines global gehosteten Rezept-/Sud-UI hängt (neuer Backlog-Eintrag „Rezept-/Sud-UI auf einem Server“, Nutzer-Gedanke vom selben Tag).
+
+## 2026-12-25 — Gerätetests am LilyGo: Not-Aus-Sperre, Brauanlage-Sicherung, Formelwerte
+
+- **Stand:** Firmware `b8cb8f4` per OTA (vorher `236425a`), UI aus demselben Stand mit `webui-full.tar`.
+- **Not-Aus-Sperre:** Bei eingerastetem Latch liefert `POST /api/actuators/<id>` mit `enabled:true` 409 `estop latched` (`agitator`, `kettle`), mit `false` 204; im Dashboard sind alle Aktor- und Reglerschalter gesperrt und ausgegraut. Nach `DELETE /api/estop` nimmt `agitator` die Freigabe wieder an, die Schalter sind bedienbar.
+- **Brauanlage-Sicherung:** Export über „Backup & Restore“ enthält alle neun Sammlungen und `brewery`. Danach ein Sudhaus und den Lagerposten geändert und die Datei eingespielt, ergänzt um 30 Wegwerf-Gebinde: 51 Dokumente in 13 s, der Fortschritt lief von 0 bis 98 % mit, kein Neustart. Alle 20 ursprünglichen Dokumente sind danach feldgleich mit dem Stand vorher, auch `updatedAt`; Rezepte und Sude unverändert.
+- **Formelwerte (Oberfläche gegen unabhängige Rechnung):** Einmaischtemperatur 70,6 °C (20 l, 5 kg, 20 → 66 °C), DME 176,8 g (20 l, 2,4 vol, 18 °C), Ziel-RA im „Altbier“ v2 (22,2 EBC) 0,41–1,26 mEq/l; pH-Modell dafür kurz auf Kolbach gestellt.
+- **Befund:** Der erste UI-Upload kurz nach dem OTA endete in einem Watchdog-Neustart (`task_wdt`), zwei weitere liefen durch; steht in PLAN.md unter „Nur bei erneutem Auftreten“.
+- **Nicht geprüft:** alles mit Heizung (Maischprogramm, AutoTune, Maischverlauf).
