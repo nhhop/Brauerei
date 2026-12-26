@@ -207,7 +207,8 @@ außerdem 0x51 (PCF85063) und 0x5D (GT911). Für eigene Items frei bleibt kein G
 `src/BoardPins.h` beschreibt je Board jeden GPIO: **frei**, **bedenklich**
 (funktioniert, hat aber eine Zweitaufgabe — Strapping-Pin, USB, UART0,
 Batterie-ADC), **reserviert** (vom Board selbst belegt — SD, Display, I²C,
-BOOT-Taste) oder **verboten** (Flash/PSRAM); dazu Input-only-Pins, DAC- und
+BOOT-Taste — oder vom Chip da, aber nicht auf die Platine herausgeführt, z. B.
+GPIO 8 am LilyGo; der Hinweistext sagt es) oder **verboten** (Flash/PSRAM); dazu Input-only-Pins, DAC- und
 ADC-Pins, Pins ohne internen Pull-up und die Zahl sendefähiger RMT-Kanäle. `src/PinMap.h` prüft damit jedes Anlegen
 (`POST`) und Ersetzen (`PUT`) von Sensoren und Aktoren:
 
@@ -433,6 +434,14 @@ unverändert. Die Messungen von Hand (`/brewreadings/<id>.json`, `/api/brews/<id
 derselben Sicherung unter `readings`, die Verkostungen (`/brewtasting/<id>.json`,
 `/api/brews/<id>/tasting`) unter `tasting`; eine ältere Sicherung ohne diese Schlüssel lässt sich weiter
 einspielen.
+Die übrigen Dokumente der Brauanlage — Sudhäuser, Brauerei (`/brewery.json`), Maisch-, Wasser-
+und Gärprofile, eigene Bierstile, Gärplätze, Gebinde, eigene Zutaten und das Lager — liegen
+außerhalb von `/config` und stehen in keinem der drei Backups oben. Dafür gibt es auf „Backup &
+Restore“ einen vierten Export/Import (`brewcontrol-library`, `web/src/libraryBackup.ts`): eine
+Datei mit je einem Array pro Sammlung und `brewery` als Objekt. Der Browser liest die
+Sammlungen roh über ihre Routen (ohne Normalisierung) und schreibt sie roh per `PUT` zurück —
+`updatedAt` bleibt erhalten, gleiche ID wird überschrieben, nichts wird gelöscht, kein Neustart.
+Das Lager kommt mit: ein Posten der Datei ersetzt den aktuellen Stand.
 
 ## Web-UI auf LittleFS (derzeit ohne Env)
 
@@ -550,7 +559,7 @@ Neustart):
 | Dimmen nach | 2 min | Zeit ohne Berührung; „Nie“ = 0 |
 | Helligkeit gedimmt | 20 % | Anteil der eingestellten Helligkeit |
 | Ausschalten nach | 10 min | Zeit ohne Berührung; „Nie“ = 0 |
-| Pixel-Shift | aus | verschiebt das Bild jede Minute um 3 px, im Kreis über 8 Positionen |
+| Pixel-Shift | aus | verschiebt das Bild jede Minute um 3 px, im Kreis über 8 Positionen; nur AMOLED — auf dem LCD-5B (`pixelShiftSupported: false`) blendet die UI ihn aus |
 | Bei Bewegung wecken | an | nur mit Ausrichtungs-Sensor: geht dessen Kanal `motion` auf 1, wacht das Display wie bei einer Berührung |
 
 - **Aufwecken:** Ein Tipp weckt das Display. Dieser erste Druck erreicht LVGL
@@ -1084,28 +1093,6 @@ die Firmware normalisiert die in `SdTarSink` weg (die Glob-Variante
 `/settings/firmware` → „UI-Paket (.tar)", oder
 `curl -F "f=@webui.tar" http://<ip>/api/update/assets` (SD-Boards mit Rezepten:
 `webui-full.tar`). Ein SD-Board mit dem schlanken `webui.tar` hat weder Rezepte noch Rechner.
-
-#### Lokaler Test mit den BJCP-Stilwerten
-Die BJCP-Stile sind in Builds aus, bis die BJCP zugestimmt hat (PLAN.md), und
-`bjcp-2021.json` liegt nicht im Repo; eigene Stile (Profile › Bierstile) und der Stilvergleich
-mit ihnen gehen immer. Für einen lokalen Test-Build die Datei aus der
-Historie holen und den Schalter setzen; die Datei ist in `.gitignore`:
-
-```powershell
-cmd /c "git show 218ec58:BrewControl/web/public/catalog/bjcp-2021.json > BrewControl\web\public\modules\recipes\bjcp-2021.json"
-cd BrewControl/web
-$env:VITE_STYLE_COMPARISON = '1'     # oder VITE_STYLE_COMPARISON=1 in web/.env.local
-pnpm build:tars                      # nur webui-full.tar enthält die Daten
-Remove-Item Env:VITE_STYLE_COMPARISON
-```
-
-⚠ Die Datei **nicht** mit der PowerShell-Umleitung (`>`) anlegen: Windows PowerShell 5.1 schreibt
-dann UTF-16 mit BOM, der Browser kann das nicht als JSON lesen, und die Stilauswahl bleibt
-leer. Darum `cmd /c`, das die Bytes unverändert schreibt; der Build bricht bei so einer
-Datei mit einer Fehlermeldung ab.
-
-Ohne den Schalter entfernt `vite.config.ts` die Datei wieder aus `dist/`, auch wenn sie
-in `public/` liegt. Ein so gebautes Tar nicht verteilen und nicht in ein Release packen.
 
 ### firmware.bin manuell bauen
 Die `firmware.bin` fällt bei jedem `pio run` ab. Aus `firmware/`:

@@ -2999,6 +2999,32 @@ Die Karte mit den Sud-Daten (Name, Rezept, Brautag, Sudhaus, Gärplatz, Belegung
 - **Verifikation:** Library 397 (neu `test_pmu_drivers`, 8 Fälle) und Firmware 210 native Tests grün (neu: reservierte Adresse für den eigenen Typ, `itemBusType`, `pmu` in `/api/pins`); Builds esp32dev, lolin_s2_mini, LilyGo, Waveshare ok; `pnpm typecheck`, `pnpm test` (812) grün; Redocly-Lint ohne Fehler. Energie-Seite gegen einen Node-Mock als LilyGo und als Waveshare: Knopf legt an und wählt aus, Statuszeile „3.92 V · ca. 68 % (LiPo, ohne Last) · lädt“ bzw. „3.92 V · 68 % · lädt“.
 - **Am Gerät (gleicher Tag, beide Boards ohne Akku, nur USB):** Firmware per OTA, `webui-full.tar` mit Stilvergleich hochgeladen, Konfigurationen vorher gesichert. `GET /api/pins` liefert `pmu` (LilyGo SY6970/0x6A, Waveshare AXP2101/0x34). „PMU-Sensor anlegen“ auf der Energie-Seite legt auf beiden `pmu` an und setzt `energy.batterySensor = pmu.vbat`; nach einem Neustart (`resetReason: sw`) ist beides noch da. **Waveshare korrekt:** `vbus` 5,07 V, `vbat` und `soc` ungültig, Seite „Kein Akku erkannt · USB“. **LilyGo fehlerhaft:** Der SY6970 hat keine Akku-Erkennung; ohne Akku springt `vbat` zwischen 3,68 und 4,24 V, `charging` kippt, `ichg` bleibt 0, alles gilt als gültig („4.22 V · ca. 100 % · lädt“). Ein Vergleichs-`Voltage` an GPIO 4 schwankte ebenso um 3,94–4,08 V und ist wieder gelöscht. Neu in PLAN.md als Bug; die Tests mit Akku stehen dort unter Hardware-Verifikation. **Nicht geprüft:** alles mit Akku, der Formular-Assistent mit der Gruppe „Energie“ im Browser.
 
+## 2026-10-27 — Web: `TODO(verify)`-Marker gegen Primärquellen geprüft
+
+Die 21 `TODO(verify)`-Marker in `BrewControl/web/src` gegen Quellen geprüft (Branch `claude/verify-formula-constants`). Bestätigt: Marker raus, Quelle im Kommentar. Falsch: Wert korrigiert. Ohne belastbare Quelle: Marker bleibt, der Kommentar sagt, was fehlt. Zugänge: How to Brew online (howtobrew.com, Kapitel 11/15/16/20) und Palmers Tabelle „Brewing Water Adjustment V5.0“ (2025, xlsx von dort, Formeln aus dem XML gelesen), Troester „Understanding Efficiency“ (PDF-Kopie, Formeln als Bilder aus dem PDF gezogen), MEBAK, Engineering ToolBox, Hersteller- und Spezifikationsblätter.
+
+Formel → Quelle → Ergebnis:
+- **Erstwürze °P = 100·D/(D + W)** (`brewDay.ts`) → Troester, „Understanding Efficiency“: FWmax = 100 %·m·e/(V + m·e) → bestätigt.
+- **Wärmeverhältnis Malz/Wasser 0,41** (`brewMath.ts`, auch `mashPlan.ts`) → How to Brew Kap. 16: „0.4 … 40% of the heat capacity“, Rechenbeispiel 4,54 kg, R 2,06, 21 → 50 °C = 55,6 °C; BYO nennt 0,38 → **korrigiert auf 0,4** (Einmaischtemperatur etwa 0,15 K niedriger), Test auf Palmers Beispiel.
+- **DME-Faktor 1,4** gegenüber Traubenzucker → How to Brew Kap. 11, Tabelle 13: 90 % Trockenmasse, etwa 75 % vergärbar → **korrigiert** auf Ausbeute × 0,9 × 0,75 (≙ Faktor 1,48), Test dazu.
+- **Rest-CO₂-Polynom** → Lange's Handbook (10. Aufl., S. 1100; CO₂ in Wasser bei 1 atm, über chemeurope.com): bis 25 °C höchstens 2 % Abweichung, bei 30 °C 6 % zu hoch → bestätigt (Kommentar sagte „cubic“, ist quadratisch).
+- **Grünschlauchen, Balling-Kette** → MEBAK B-590.10.070: 2,0665 g Extrakt → 1 g Alkohol + 0,9565 g CO₂ + 0,11 g Hefe; 0,8192 wie in `ballingBeerAnalysis` → bestätigt.
+- **Zwangskarbonisierung (psi/°F-Regression)** → keine Biertabelle (ASBC, Zahm & Nagel) online; gegen Henry mit Wasserlöslichkeit 0,03–0,1 bar höher, das passt zu Bier; zwei Forenzitate des Zahm-Diagramms (2,47 vol bei 36 °F/10 psi, 40 °F/12 psi) trifft sie → **offen**.
+- **SRM = 1,3546·°L − 0,76** (Morey-Farbe) → nur Rechner und Wikipedia, die Zuschreibung an Daniels ist ungeprüft → **offen**.
+- **Würzeaufnahme des Hopfens (ml/g)** (`fermentation.ts`) → nur Forenwerte (≈ 5 ml/g, eine gewogene Stopfgabe mit 2,7 ml/g für Pellets) → **offen**.
+- **Gärprofile und Anstell-Vorlagen** (`fermentationProfiles.ts`, 2 Marker), **Maischprofile** (`mashProfiles.ts`) → Narziß/Back/Gastl/Zarnkow bzw. Kunze online nicht greifbar → **offen**.
+- **Würzepuffer nach dem Maischen** (`mashPh.ts`) → Troester titrierte nur Maische, für Würze nur Forenwerte (~35 mEq/(kg·pH)) → **offen**.
+- **RA-Zielbereich nach Bierfarbe** (`mashPh.ts`, Modell Kolbach) → Palmers Tabelle V5.0 rechnet nicht mehr mit den Geraden 12,2·SRM − 122,4 bis 12,2·(SRM − 5,2), sondern mit SRM = e^((RA + 75)/57) bis e^((RA + 125)/60) → **korrigiert** (nach RA aufgelöst, unter 1 SRM gekappt); bei 10 SRM jetzt 13–56 ppm statt −0,4–59 ppm. Konzept-Doc nachgezogen.
+- **Heizwirkungsgrad 0,85, passive Abkühlung 0,2 K/min, Dickmaische 2,1 l/kg** (`mashPlan.ts`) → anlagenabhängig bzw. nur Hobbywerte (1 qt/lb = 2,09 l/kg stimmt rechnerisch) → **offen**.
+- **SRM → RGB-Tabelle** (`IngredientCard.tsx`) → keine Norm gefunden → **offen**.
+- **BU:GU-Zonen 0,5/0,8** (`tabs.tsx`) → How to Brew sagt nur „Gravity-Punkte ≈ 2 × IBU“ (BU:GU ≈ 0,5), Daniels nicht online → **offen**.
+- **SO₄:Cl-Zone 0,8–1,5** (`tabs.tsx`) → Palmers Tabelle V5.0: 0,8–1,5 heißt „Balanced“ → bestätigt.
+- **Dichten der Säuren und der CaCl₂-Lösung** (`waterChem.ts`) → Engineering ToolBox (20 °C) für CaCl₂ 10–40 %, HCl 10–30 %, H₃PO₄ 10–40 %, H₂SO₄ 10–80 % auf ±0,001; HCl 37 % aus 36/38 % (1,1791/1,1886); H₃PO₄ 50–85 % gegen chemister.ru/Spezifikationsblätter (25 °C, 0,002–0,006 niedriger); H₂SO₄ 96 % im Merck-Bereich 1,834–1,837; Milchsäure 88 % in den Spezifikationen 1,19–1,22 → bestätigt; **offen:** H₂SO₄ 90 % und Milchsäure 80 % (reine Lösung 1,1848 gegen MMuM-Wert 1,206).
+
+Übrig: 14 Marker (der Kopfkommentar von `brewMath.ts` zählt mit). PLAN.md: Rechner-Punkt, Gärung, pH-Schätzung, Zutaten-Schema und Profile auf das Offene gekürzt. Neu in PLAN.md beim Rechner: „Traubenzucker“ rechnet als wasserfreie Glukose, Palmer setzt Corn Sugar als Monohydrat (92 % Trockenmasse) an. **Verifikation:** `pnpm typecheck` und `pnpm test` (814, zwei neue) grün. Nicht im Browser angesehen; geändert sind nur Zahlen der Kolbach-Zielspalte, Einmaisch-/Mischtemperaturen und die DME-Menge.
+
+**Nachtrag 2026-12-25:** Der Branch lag ohne PR liegen und ist jetzt in `dev` gemergt. Dabei den Hilfetext zum Modell Kolbach in `TreatmentCard.tsx` nachgezogen, er nannte noch die alten Geraden. `pnpm typecheck`, `pnpm test` (838) und `pnpm build` grün; im Browser und am Gerät nicht angesehen.
+
 ## 2026-10-27 — Spike: Arduino Core 3 / ESP-IDF 5 + Curier, esp32dev und S2 entfernt
 
 Branch `spike/core3-curier` (nicht gemergt). Ziel: alle Envs auf Arduino Core 3 bauen, esp-webPush durch Curier ersetzen; Geräteprüfung bewusst später.
@@ -3151,3 +3177,80 @@ Die 5B zeigte die 466×466-Seiten der runden Boards in einer zentrierten Fläche
 - **Stolperstein:** Der Upload hing 12 Minuten (schwarzer Bildschirm): PlatformIO warf bei der umgeleiteten Ausgabe einen `UnicodeEncodeError` (cp1252). Mit `PYTHONUTF8=1 PYTHONIOENCODING=utf-8` lief er in 59 s. Danach war COM10 kurz nicht mehr da, Kabel neu stecken genügte.
 - **Verifikation:** Native-Tests 227/227, Builds für 5B und LilyGo grün, am Gerät geprüft (Nutzer: funktioniert alles). Der WLAN-Dialog wurde nach dem Test entzerrt (740×380, Adresse ohne Umbruch) und erneut geflasht; Nutzer: sieht gut aus.
 - **Offen** (PLAN.md): Hochkant, Programm/Timer/Verlauf auf dem Display, Wasserwaagen-Seiten, Pool-/Heap-Messung, SD-Mount-Fehler beim Start.
+
+## 2026-11-13 — Release v0.9.0 (Arduino Core 3)
+
+Erstes stabiles Release unter Arduino Core 3: `dev` → `main` über PR #132 (Core 3 mit Curier, nur noch S3-Boards, neu `waveshare_s3_lcd_5b`, die Fixes nach dem Wechsel, PMU-Sensor, IMU-Bewegungskanal, TCA9554, Core-2-Compile-Check der Library). Mit nach `main` kam `6543f1d` (breites LCD-5B-Layout, nach dem Anlegen des PRs in `dev`).
+
+- **Erster Lauf gescheitert** (Tag auf `75dcded`, Run 42879277178): `DisplayWide.cpp` wurde für alle Boards mit Display kompiliert, `LV_USE_QRCODE` schaltet `lv_conf.h` aber nur für den LCD-5B ein — `lv_qrcode_create` fehlte am LilyGo, die anderen Firmware-Jobs wurden abgebrochen. Die Action hatte trotzdem ein Release v0.9.0 nur mit `webui.tar`/`webui-full.tar` als „Latest“ angelegt; sofort zum Entwurf gemacht (stabiler Kanal sah wieder v0.8.0), später gelöscht.
+- **Fix** (PR #133): `DisplayWide.cpp` steht hinter `BREWCTL_HAS_DISPLAY && BREWCTL_BOARD_WAVESHARE_LCD5B` (einziger Nutzer laut `main.cpp`); lokal bauen alle drei Release-Envs. `dev` → `main` über PR #134.
+- **Tag neu gesetzt** (mit Freigabe des Nutzers): `v0.9.0` gelöscht und auf `1f54068` neu getaggt. Run 43500188492 in allen vier Jobs grün; Release „Latest“, kein Pre-Release, mit `firmware-lilygo_t_display_s3_amoled.bin` (2 384 880 B), `firmware-waveshare_s3_amoled_175.bin` (2 413 264 B), `firmware-waveshare_s3_lcd_5b.bin` (2 397 840 B), `webui-full.tar` (348 160 B), `webui.tar` (194 560 B).
+- **Lehre:** Vor einem Release-Tag alle Release-Envs auf genau dem Stand von `main` bauen — ein Commit, der nach dem Anlegen des Release-PRs in `dev` landet, fährt mit.
+
+## 2026-11-13 — Gerätetests nachgeholt: JSON-Routen, Sud 5a, Hostname
+
+- **Stand:** LilyGo per OTA von `v0.7.0-rc.1-74` auf `dev` (`236425a`) gebracht, Build mit eigenem Core-Dir.
+- **Routen (Skript, vor und nach Neustart):** `/api/water-profiles`, `/api/fermentation-profiles`,
+  `/api/styles`, `/api/fermenters`, `/api/containers` — `PUT` mit `a.b` → 400, fremde Body-Id → 400,
+  `DELETE` unbekannt → 404, Anlegen 204, Eintrag in der Liste und nach dem Neustart noch da, Löschen
+  204, zweites Löschen 404. `GET /api/brews` und `/api/recipes` 200.
+- **Oberfläche (Nutzer):** Gärplatz und Gebinde überstehen den Neustart; die Zeitachse der
+  Log-Charts übersteht ihn ebenfalls, und ein Umschalten startet keine neue Log-Session. Sud #6 „Altbier“ aus dem Rezept angelegt und gestartet:
+  `/brews/<id>.json` und Index-Zeile mit Gärplatz und Zeitraum stehen auf der SD, die älteren Sude
+  sind unverändert. Die Profilseiten (Wasser, Gärung, Bierstile) hat der Nutzer in der Oberfläche
+  durchgespielt, am Gerät lagen die Wasserprofile schon als eigene Sammlung auf der SD.
+- **`ReloadRetry`:** Nach Hostnamenwechsel lädt Edge von selbst auf den neuen Namen um. Der
+  eingebettete Browser der Claude-App tat es auch nach über 3 Minuten nicht (PLAN.md). Der erste
+  Durchlauf ist nicht sauber, weil eine Namensabfrage am Rechner mitten im Test lief.
+- **Offen:** Bus-Pins live umpinnen (PR #86) am Gerät, jetzt als eigener Punkt in PLAN.md;
+  weitere Punkte stehen in PLAN.md.
+
+## 2026-11-13 — Eingerasteter Not-Aus lehnt Aktor-Freigaben ab
+
+- **Problem:** Bei eingerastetem Not-Aus nahm `POST /api/actuators/<id>` mit `enabled:true` an, der Aktor lief wieder. Regler lehnte die Firmware seit 2026-10-15 schon mit 409 ab.
+- **Umsetzung:** `WebUI.cpp` antwortet für `enabled:true` bei Latch mit 409 `estop latched`; Ausschalten, `v` und `interval` gehen weiter. Das gilt für jeden HTTP-Client. MQTT und die Remote-Transporte der Library rufen `setEnabled` nirgends auf, dort gab es den Weg nicht. Programme und Timer sind beim Not-Aus pausiert. Das Dashboard sperrt den Schalter von Aktor- und Reglerkarte, solange `snap.estop` gilt und das Item aus ist (`ActuatorCard`, `ControllerCard`, `Dashboard.tsx`); `openapi.yaml` kennt die 409.
+- **Verifikation:** `pnpm typecheck`, Redocly-Lint und Firmware-Compile (LilyGo) grün. Am Gerät nicht geprüft: Latch setzen, `POST {"enabled":true}` an `agitator` → 409, `{"enabled":false}` → 204, Schalter im Dashboard grau.
+
+## 2026-11-13 — Sicherung der Brauanlage-Dokumente
+
+- **Problem:** `GET /api/backup` erfasst nur `/config`; Sudhäuser, Brauerei, Maisch-/Wasser-/Gärprofile, Bierstile, Gärplätze, Gebinde, eigene Zutaten und Lager lagen in keiner Sicherung (Rezepte und Sude haben eigene Dateien).
+- **Umsetzung:** Rein im Browser, keine Firmware- und keine Routenänderung (`openapi.yaml` unberührt): `web/src/libraryBackup.ts` schreibt eine Datei `brewcontrol-library` (je Sammlung ein Array, `brewery` als Objekt, Lager inklusive, Nutzerentscheidung). Gelesen und geschrieben wird roh über die vorhandenen Routen, ohne `normalize*` und ohne neues `updatedAt`; gleiche ID wird überschrieben, nichts gelöscht. Reihenfolge Sudhäuser → Brauerei → … → Zutaten → Lager. Auf „Backup & Restore“ eine vierte `DocBackup`-Karte (Lazy-Chunk, nur mit Rezept-Paket). README ergänzt.
+- **Verifikation:** `libraryBackup.test.ts` (13 Tests: Roundtrip, fehlende `brewery`, Überschreiben, Reihenfolge, Fehlerfälle, Fortschritt, Teilfehler), alle 836 Web-Tests, `pnpm typecheck`, `pnpm build` grün. Dabei fand der Teilfehler-Test einen Fehler: `onProgress?.(++done, …)` zählte ohne Fortschrittsfunktion nicht hoch (Rückgabe 0). Am Gerät und in der UI nicht geprüft (PLAN.md).
+
+## 2026-11-15 — LCD-5B: Pixel-Shift-Schalter ausgeblendet
+
+- **Problem:** Pixel-Shift ist ein AMOLED-Burn-in-Schutz und wirkt nur im runden Layout (`DisplayPages.cpp`). `DisplayWide.cpp` wertet ihn nie aus, die Einstellung „Gerätedisplay“ bot ihn aber auch auf dem LCD-5B an, wirkungslos.
+- **Umsetzung:** `display.pixelShiftSupported` (read-only wie `supported`) in `SettingsStore::serialize`: `false` mit `BREWCTL_BOARD_WAVESHARE_LCD5B`, sonst `true`. Die Karte in `DisplayPage.tsx` erscheint nur bei `!== false`, ältere Firmware ohne Feld zeigt sie also weiter. `openapi.yaml`, `types.ts` und die README-Tabelle nachgezogen; der Punkt ist aus dem LCD-5B-Eintrag in PLAN.md raus. Die gespeicherte Einstellung `pixelShift` bleibt unberührt (Backup und Restore unverändert).
+- **Verifikation:** `pnpm typecheck` und Redocly-Lint grün; in der gebauten UI gegen einen Mock: Feld `false` blendet die Karte aus (Dimmen/Ausschalten bleiben), Feld fehlt zeigt sie. Firmware-Compile für `waveshare_s3_lcd_5b` und die 226 nativen Tests grün; am Gerät nicht geprüft.
+
+## 2026-11-15 — LilyGo: GPIO 8 als nicht herausgeführt geführt
+
+- **Problem:** Die Pin-Tabelle kennt nur, was der Chip hat. GPIO 8 steht am LilyGo nicht auf der Platine, `/api/pins` meldete ihn aber als frei, Pin-Manager und Anlegen-Dialog boten ihn an.
+- **Umsetzung:** Keine neue Mechanik: ein Eintrag `{8, Reserved, "nicht herausgeführt"}` in `kLilyGoAmoledSpecial` (`BoardPins.h`). Damit erscheint der Pin als „vom Board belegt (nicht herausgeführt)“, Anlegen und Bus darauf liefert 409, ein bestehendes Item darauf wird als Konflikt gemeldet. Keine API-Änderung. Nutzerentscheidung: nur GPIO 8, nicht 48 (der ist laut Nutzer herausgeführt). README-Abschnitt „Pin-Prüfung“ ergänzt; PLAN.md: der Punkt ist ersetzt durch „weitere nicht herausgeführte Pins eintragen“ für die übrigen Boards.
+- **Verifikation:** neuer Test `test_unwired_pin_is_reserved` (409 mit Hinweistext, Bus, `/api/pins`-Eintrag), alle 227 nativen Tests und der LilyGo-Compile grün. Am Gerät und in der UI nicht geprüft.
+
+## 2026-11-15 — On-Chip-DAC wird in `end()` freigegeben
+
+- **Problem:** `AnalogOutputActuator::end()` schrieb im DAC-Modus das Minimum, gab den Kanal aber nicht frei; `dacWrite()` hält den DAC-Kanal an, der Pin blieb bis zur Neubelegung auf dem zuletzt geschriebenen Pegel (2026-10-09 beim S2-DAC-Test gefunden). Betrifft nur ESP32 und S2, also die Library standalone — kein BrewControl-Board hat einen DAC.
+- **Umsetzung:** `end()` ruft im Zweig ohne PWM und ohne externen DAC `dacDisable(pin)` auf (hinter `SENSACTCTRL_HAS_DAC`). Die Funktion gibt es in Core 2 (`void`) und Core 3 (`bool`, unter `SOC_DAC_SUPPORTED`); der Rückgabewert wird ignoriert. Nativer Stub mit Zähler und `analogOutputActuatorDacDisableCallCountForTest()`.
+- **Verifikation:** drei neue Tests (DAC-Modus gibt frei und schreibt vorher das Minimum; PWM-Modus und externer DAC rufen `dacDisable` nicht auf). `pio test -e native` (421 Tests) und `pio run -e esp32dev_core2` (übersetzt den echten `dacDisable`-Aufruf für den ESP32) grün. Der Core-3-Zweig mit `SOC_DAC_SUPPORTED` ist nicht übersetzt (kein S3-Board hat einen DAC). Am Gerät nicht geprüft.
+
+## 2026-11-13 — BJCP-Stilwerte freigegeben
+
+- **Anlass:** Die BJCP hat der Nutzung ihrer Stilwerte zugestimmt (Rückmeldung des Nutzers, 2026-11-13).
+- **Umsetzung:** `bjcp-2021.json` ist eingecheckt und nicht mehr in `.gitignore`. `STYLE_COMPARISON` und `VITE_STYLE_COMPARISON` sind entfernt, ebenso das Vite-Plugin `drop-bjcp-data`, das die Datei aus `dist/` warf: Der Stilvergleich ist in jedem Build da, `webui-full.tar` enthält die Daten (das schlanke `webui.tar` hat kein `modules/`). Stil-Karte und Tab Profile › Bierstile zeigen den von der BJCP verlangten Hinweis „Style guidelines used with the permission of the BJCP, and are Copyright 2021, Beer Judge Certification Program, Inc.“ samt Verweis auf www.bjcp.org. README-Abschnitt „Lokaler Test mit den BJCP-Stilwerten“ entfällt.
+
+## 2026-11-18 — Threading-Hinweis im SensActCtrl-README, Programm-Button
+
+- **Threading:** `SensActCtrl/README.md` → Design-Entscheidungen sagt jetzt ausdrücklich, dass die `Registry` nicht threadsicher ist: `tick()` und jedes `add()`/`remove()` sowie Schreibzugriffe auf Aktoren und Regler aus einem anderen Task muss die Anwendung selbst mit einem rekursiven Mutex umklammern (BrewControl: `RegistryLock.h`). Eine Sperre in der Library bleibt offen (PLAN.md).
+- **Programm-Button:** Der PLAN-Punkt „anderen Button als Start hervorheben“ war schon umgesetzt: `ProgramCard.tsx` setzt `primary` für Start (idle/done), Fortsetzen (paused) und Weiter (awaiting, Freigabe); im Lauf bleibt Pause bewusst unauffällig. Der Eintrag ist entfernt, am Code hat sich nichts geändert.
+- **Webhook-Discovery zurückgestellt:** Der Punkt bleibt in PLAN.md, jetzt mit dem Vermerk, dass er an der Anbindung eines global gehosteten Rezept-/Sud-UI hängt (neuer Backlog-Eintrag „Rezept-/Sud-UI auf einem Server“, Nutzer-Gedanke vom selben Tag).
+
+## 2026-12-25 — Gerätetests am LilyGo: Not-Aus-Sperre, Brauanlage-Sicherung, Formelwerte
+
+- **Stand:** Firmware `b8cb8f4` per OTA (vorher `236425a`), UI aus demselben Stand mit `webui-full.tar`.
+- **Not-Aus-Sperre:** Bei eingerastetem Latch liefert `POST /api/actuators/<id>` mit `enabled:true` 409 `estop latched` (`agitator`, `kettle`), mit `false` 204; im Dashboard sind alle Aktor- und Reglerschalter gesperrt und ausgegraut. Nach `DELETE /api/estop` nimmt `agitator` die Freigabe wieder an, die Schalter sind bedienbar.
+- **Brauanlage-Sicherung:** Export über „Backup & Restore“ enthält alle neun Sammlungen und `brewery`. Danach ein Sudhaus und den Lagerposten geändert und die Datei eingespielt, ergänzt um 30 Wegwerf-Gebinde: 51 Dokumente in 13 s, der Fortschritt lief von 0 bis 98 % mit, kein Neustart. Alle 20 ursprünglichen Dokumente sind danach feldgleich mit dem Stand vorher, auch `updatedAt`; Rezepte und Sude unverändert.
+- **Formelwerte (Oberfläche gegen unabhängige Rechnung):** Einmaischtemperatur 70,6 °C (20 l, 5 kg, 20 → 66 °C), DME 176,8 g (20 l, 2,4 vol, 18 °C), Ziel-RA im „Altbier“ v2 (22,2 EBC) 0,41–1,26 mEq/l; pH-Modell dafür kurz auf Kolbach gestellt.
+- **Befund:** Der erste UI-Upload kurz nach dem OTA endete in einem Watchdog-Neustart (`task_wdt`), zwei weitere liefen durch; steht in PLAN.md unter „Nur bei erneutem Auftreten“.
+- **Nicht geprüft:** alles mit Heizung (Maischprogramm, AutoTune, Maischverlauf).

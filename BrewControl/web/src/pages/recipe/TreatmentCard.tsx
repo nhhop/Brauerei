@@ -659,8 +659,8 @@ function Calculation({ columns, model, grist, target }: {
         ) : (
           <p class="text-xs text-muted">
             pH-Modell Kolbach: nur die Restalkalität, ohne pH-Schätzung. Der Zielbereich folgt der Bierfarbe nach
-            Palmer: RA (ppm CaCO₃) von 12,2·SRM − 122,4 bei Farbe aus Basis- und Karamellmalz bis 12,2·(SRM − 5,2)
-            bei Farbe aus Röstmalz. Umschalten in Einstellungen › Brauanlage.
+            Palmer (Brewing Water Adjustment V5.0): RA (ppm CaCO₃) von 60·ln(SRM) − 125 bis 57·ln(SRM) − 75.
+            Umschalten in Einstellungen › Brauanlage.
           </p>
         )}
       </div>
