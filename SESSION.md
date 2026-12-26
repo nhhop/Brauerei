@@ -3254,3 +3254,12 @@ Erstes stabiles Release unter Arduino Core 3: `dev` → `main` über PR #132 (Co
 - **Formelwerte (Oberfläche gegen unabhängige Rechnung):** Einmaischtemperatur 70,6 °C (20 l, 5 kg, 20 → 66 °C), DME 176,8 g (20 l, 2,4 vol, 18 °C), Ziel-RA im „Altbier“ v2 (22,2 EBC) 0,41–1,26 mEq/l; pH-Modell dafür kurz auf Kolbach gestellt.
 - **Befund:** Der erste UI-Upload kurz nach dem OTA endete in einem Watchdog-Neustart (`task_wdt`), zwei weitere liefen durch; steht in PLAN.md unter „Nur bei erneutem Auftreten“.
 - **Nicht geprüft:** alles mit Heizung (Maischprogramm, AutoTune, Maischverlauf).
+
+## 2026-12-26 — Release v0.9.1
+
+- **Inhalt:** `dev` → `main` über PR #136 (Merge `4f2320f`, inhaltsgleich mit `153557c`): Not-Aus-Sperre für Aktoren, Sicherung der Brauanlage-Dokumente, BJCP-Stilwerte, geprüfte Formelkonstanten, Pixel-Shift-Schalter am LCD-5B ausgeblendet, GPIO 8 am LilyGo, DAC-Freigabe in der Library.
+- **Vor dem Merge auf `153557c`:** alle drei Release-Envs gebaut, native Tests SensActCtrl 421 und Firmware 227, Web 838, `pnpm typecheck`, `pnpm build:sd` und `core2` in der CI grün.
+- **Release:** Tag `v0.9.1` auf `4f2320f`, Run 51952193363 im ersten Anlauf in allen vier Jobs grün. Release „Latest“, kein Pre-Release, mit `firmware-lilygo_t_display_s3_amoled.bin` (2 385 280 B), `firmware-waveshare_s3_amoled_175.bin` (2 413 632 B), `firmware-waveshare_s3_lcd_5b.bin` (2 398 224 B), `webui-full.tar` (348 160 B), `webui.tar` (194 560 B). Alle drei Binärdateien enthalten die Version `v0.9.1`, `webui-full.tar` die BJCP-Daten.
+- **Nutzerentscheidung:** Der Wasser-Testlauf mit Heizung ist verschoben und war keine Bedingung, weil Regelung und Programmablauf seit v0.9.0 unverändert sind.
+- **Installation am LilyGo (Nutzer):** `v0.9.1` läuft, `resetReason: sw`; UI-Dateien (Haupt-Bundle, Rezept-Paket, BJCP-Daten) byte-gleich mit `webui-full.tar`. Einstellungen, Brauanlage-Dokumente, Rezepte, Sude, Programme und Timer unverändert gegenüber der Sicherung vom Vortag, alle Aktoren und Regler wie vorher.
+- **Nicht geprüft:** v0.9.1 auf den beiden Waveshare-Boards.
