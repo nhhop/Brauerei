@@ -95,7 +95,7 @@ R1/R2, z. B. Batterie, liest kalibrierte Millivolt per `analogReadMilliVolts`),
 `PulseCounterSensor` (Total-/Rate-Modus),
 `DS18B20Sensor` (OneWire, async; eigener Bus per Pin oder ein fremder
 `OneWire&`, den sich mehrere Sensoren teilen — mit ROM-Adresse oder ohne, dann
-erstes Gerät), `BME280Sensor` (I2C, Temp/Feuchte/Druck),
+erstes Gerät; `fault()`, wenn er 10 s lang nicht antwortet), `BME280Sensor` (I2C, Temp/Feuchte/Druck),
 `MAX31865Sensor` (SPI, PT100/PT1000), `YF_S201Sensor` (Durchfluss +
 Volumen, 2 Kanäle), 6-Achsen-IMUs über I2C mit gemeinsamer Basis `ImuSensor`
 und identischen Kanälen (Beschleunigung `ax`/`ay`/`az` in g, Drehrate

@@ -7,11 +7,17 @@
   #include <OneWire.h>
   #include <DallasTemperature.h>
 #else
-  // Native build: provide just enough shims for compilation. DS18B20 is
-  // hardware-only — there's no unit test for it.
+  // Native build: provide just enough shims for compilation. Tests set the
+  // clock and the temperature every read returns.
   #include <stdint.h>
   #define DEVICE_DISCONNECTED_C (-127.0f)
-  static uint32_t millis() { return 0; }
+  static uint32_t g_mockMillis = 0;
+  static float g_mockTempC = 25.0f;
+  static uint32_t millis() { return g_mockMillis; }
+  namespace SensActCtrl {
+    void ds18b20SetMillisForTest(uint32_t ms) { g_mockMillis = ms; }
+    void ds18b20SetTempForTest(float c) { g_mockTempC = c; }
+  }
   class OneWire { public: OneWire() {} explicit OneWire(int) {} };
   class DallasTemperature {
    public:
@@ -22,8 +28,8 @@
     void setWaitForConversion(bool) {}
     void requestTemperatures() {}
     void requestTemperaturesByAddress(const uint8_t*) {}
-    float getTempC(const uint8_t*) { return 25.0f; }
-    float getTempCByIndex(int) { return 25.0f; }
+    float getTempC(const uint8_t*) { return g_mockTempC; }
+    float getTempCByIndex(int) { return g_mockTempC; }
   };
 #endif
 
@@ -97,6 +103,13 @@ void DS18B20Sensor::tick() {
         last_.value = t;
         last_.valid = (t != DEVICE_DISCONNECTED_C);
         last_.timestampMs = now;
+        if (last_.valid) {
+          failing_ = false;
+          fault_ = false;
+        } else {
+          if (!failing_) { failing_ = true; failingSinceMs_ = now; }
+          if (now - failingSinceMs_ >= kFaultAfterMs) fault_ = true;
+        }
         state_ = State::Idle;
       }
       break;

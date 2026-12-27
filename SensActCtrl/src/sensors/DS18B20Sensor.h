@@ -22,6 +22,9 @@ namespace SensActCtrl {
 // Multiple devices on a shared bus are supported via 64-bit ROM addressing
 // — pass the address; otherwise the sensor reads the first device on its bus
 // (constructors without address).
+//
+// A failed read makes the reading invalid at once; fault() reports it only when
+// no read has worked for kFaultAfterMs, so a single glitch raises no alarm.
 class DS18B20Sensor : public Sensor {
  public:
   // Constructor for a sensor that owns its bus. Pin must be the OneWire pin.
@@ -45,6 +48,12 @@ class DS18B20Sensor : public Sensor {
 
   void begin() override;
   void tick() override;
+  const char* fault() const override {
+    return fault_ ? "Fühler antwortet nicht" : nullptr;
+  }
+
+  // Same time PID and TwoPoint take to switch off (Controller::kInvalidGraceMs).
+  static constexpr uint32_t kFaultAfterMs = 10000;
 
   uint32_t conversionTimeMs() const { return conversionTimeMs_; }
 
@@ -72,6 +81,9 @@ class DS18B20Sensor : public Sensor {
   uint32_t requestStartMs_ = 0;
   uint32_t conversionTimeMs_;
   Reading last_{};
+  bool failing_ = false;  // the last read failed
+  uint32_t failingSinceMs_ = 0;
+  bool fault_ = false;
 };
 
 }  // namespace SensActCtrl
