@@ -3272,3 +3272,19 @@ Erstes stabiles Release unter Arduino Core 3: `dev` → `main` über PR #132 (Co
 - **Dabei gefunden:** Die Anti-Windup-Begrenzung der Library klemmt das Fehlerintegral, nicht den I-Anteil; am simulierten Kessel bleiben je nach Totzeit 0,2–0,6 K Abweichung. Nur simuliert, am Gerät nicht gemessen. Zahlen und Lösungsweg in PLAN.md; Entscheidung nach dem Wasser-Testlauf.
 - **Einstellungsübersicht:** Die Beschreibung von „Gerätedisplay“ nennt statt „Pixel-Shift“ (am LCD-5B nicht vorhanden) jetzt „Helligkeit, Ausrichtung, Dimmen, Ausschalten“.
 - **PLAN.md:** Einträge zum LCD-5B und zum OTA-Fehlerpfad um das am 2026-12-26 Bestätigte gekürzt.
+
+## 2026-12-27 — Server-Konzept (Entwurf)
+
+- **Vorgaben (Nutzer):** Server von Anfang an für andere; keine Dashboards, aber Sensoren, Aktoren und Regler aller Boards am Brautag; laufender Sud ohne Internet bedienbar; Board und Server aus einer Codebasis.
+- **Entwurf:** [2026-12-27-server-konzept-design.md](docs/superpowers/specs/2026-12-27-server-konzept-design.md). Kern: Server führt die Dokumente, das Board führt Programme aus; je Sudhaus/Gärplatz ein Leitboard, Geräte anderer Boards als Remote-Item im Heimnetz; das Board wählt sich per WebSocket über TLS ein und lässt nur eine feste Liste von API-Aufrufen durch. Entschieden: Magic Link, zuerst lokal, dann Webserver, keine TLS-Brücke, Freigabe vor Ort vorgesehen, aber später. Noch nicht freigegeben, kein Code.
+- **Gemessen (nur gelesen):** freier interner Speicher LilyGo 78 KB (größter Block 32 KB), Waveshare rund 117 KB (74 KB); Snapshot 3,8 bzw. 2,8 KB. Das LCD-5B antwortete nicht. TLS am LilyGo (zwei Update-Prüfungen): 44 bzw. 54 KB im PSRAM, intern höchstens rund 11 KB; die Puffer liegen durch `tlsAllocToPsram()` längst dort, der erste Entwurf hatte das übersehen.
+- **Dabei gefunden:** PID- und Zweipunktregler lassen den Aktor bei ungültigem Fühler auf dem letzten Wert stehen (PLAN.md, Bugs). Nur im Code gelesen.
+
+## 2026-12-27 — Regler schalten bei Fühlerausfall ab
+
+- **Fehler:** `PIDController` und `TwoPointController` ließen den Aktor bei ungültigem Messwert auf dem letzten Ausgang stehen, beim Aufheizen also auf voller Leistung. Per Test nachgewiesen (nach 10 s noch Ausgang 1).
+- **Behoben (`57fb36a`, in eigener Session, Merge `f4ef9f5`):** Nach 10 s ohne gültigen Wert (`kInvalidGraceMs` in `Controller.h`, überbrückt einzelne Lesefehler des DS18B20) schreibt der PID `minOutput`, der Zweipunktregler 0; auch wenn seit dem Einschalten nie ein Wert kam. Der Regler bleibt eingeschaltet und regelt bei Rückkehr des Fühlers weiter. Ein laufendes AutoTune wird abgebrochen, ein fertiges Ergebnis bleibt.
+- **Tests:** `test_invalid_reading_skips_tick` und `test_invalid_reading_leaves_actuator_alone` schrieben das alte Verhalten fest und sind ersetzt, zehn neue Tests. SensActCtrl 429/429, Firmware 227/227, LilyGo-Build ok; der gemergte Stand ist gleich dem getesteten. Die echte AutoTune-Bibliothek läuft nativ nicht.
+- **Alarm (`41d7c7a`):** `DS18B20Sensor` meldet nach 10 s ohne gelungenes Lesen `fault()` „Fühler antwortet nicht“ (`kFaultAfterMs`), einzelne Fehllesungen bleiben still. Störungs-Alarm, Push, Sensorkarte und Display hingen schon an `fault()` und brauchten keine Änderung. Drei neue Tests (zwei davon vorher rot); der native Shim des DS18B20 hat dafür eine stellbare Uhr und Temperatur.
+- **Prüfung des Gesamtstands:** SensActCtrl 432/432, Firmware 227/227, LilyGo-Build ok.
+- **Nicht geprüft:** am Gerät. Der Test mit abgezogenem Fühler steht im Prompt für den Wasser-Testlauf vor dem AutoTune. Rest in PLAN.md (stiller AutoTune-Abbruch, SplitRange-AutoTune, `MAX31865Sensor` ohne `fault()`).
