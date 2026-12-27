@@ -92,18 +92,133 @@ void test_params_json_roundtrip() {
   TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.01f, pid2.kd());
 }
 
-void test_invalid_reading_skips_tick() {
+// The native clock in PIDController.cpp advances 100 ms per tick(), so the
+// 10 s grace period ends on the 101st invalid tick.
+static void tickInvalid(MockSensor& s, PIDController& pid, int n) {
+  s.valid = false;
+  for (int i = 0; i < n; ++i) { s.tick(); pid.tick(); }
+}
+
+void test_short_dropout_holds_output() {
+  MockSensor s("t1", tempMeta());
+  MockActuator a("o1", dutyMeta());
+  PIDController pid("pid", s, a, 0.2f, 1.0f);
+  pid.setTunings(1.0f, 0.0f, 0.0f);
+  pid.setSetpoint(50.0f);
+  pid.begin();
+
+  s.value = 40.0f;
+  s.tick();
+  pid.tick();
+  TEST_ASSERT_EQUAL(1u, a.writes.size());
+
+  tickInvalid(s, pid, 100);
+  TEST_ASSERT_EQUAL(1u, a.writes.size());
+
+  // A valid reading restarts the grace period.
+  s.valid = true;
+  s.tick();
+  pid.tick();
+  tickInvalid(s, pid, 100);
+  TEST_ASSERT_EQUAL(2u, a.writes.size());
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 1.0f, a.writes.back());
+}
+
+void test_sensor_failure_writes_min_output_and_recovers() {
+  MockSensor s("t1", tempMeta());
+  MockActuator a("o1", dutyMeta());
+  PIDController pid("pid", s, a, 0.2f, 1.0f);
+  pid.setTunings(1.0f, 0.0f, 0.0f);
+  pid.setSetpoint(50.0f);
+  pid.begin();
+
+  s.value = 40.0f;  // full power
+  s.tick();
+  pid.tick();
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 1.0f, a.writes.back());
+
+  tickInvalid(s, pid, 101);
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.2f, a.writes.back());
+  TEST_ASSERT_TRUE(pid.enabled());
+  TEST_ASSERT_TRUE(a.enabled());
+
+  s.valid = true;
+  s.tick();
+  pid.tick();
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 1.0f, a.writes.back());
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 50.0f, pid.setpoint());
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 1.0f, pid.kp());
+}
+
+void test_sensor_dead_from_start_writes_min_output() {
   MockSensor s("t1", tempMeta());
   MockActuator a("o1", dutyMeta());
   PIDController pid("pid", s, a, 0.0f, 1.0f);
   pid.setTunings(1.0f, 0.0f, 0.0f);
   pid.setSetpoint(50.0f);
   pid.begin();
+  a.write(1.0f);  // left on by someone else
 
-  s.valid = false;
+  tickInvalid(s, pid, 101);
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, a.writes.back());
+}
+
+void test_enable_restarts_grace_period() {
+  MockSensor s("t1", tempMeta());
+  MockActuator a("o1", dutyMeta());
+  PIDController pid("pid", s, a, 0.0f, 1.0f);
+  pid.begin();
+
+  tickInvalid(s, pid, 60);
+  pid.setEnabled(false);
+  pid.setEnabled(true);
+  const size_t n = a.writes.size();
+  tickInvalid(s, pid, 100);
+  TEST_ASSERT_EQUAL(n, a.writes.size());
+  tickInvalid(s, pid, 1);
+  TEST_ASSERT_EQUAL(n + 1, a.writes.size());
+}
+
+void test_sensor_failure_aborts_autotune() {
+  MockSensor s("t1", tempMeta());
+  MockActuator a("o1", dutyMeta());
+  PIDController pid("pid", s, a, 0.0f, 1.0f);
+  pid.setTunings(1.0f, 0.0f, 0.0f);
+  pid.setSetpoint(50.0f);
+  pid.begin();
+  a.write(1.0f);
+  pid.autotune(TuningMethod::ZieglerNichols);
+
+  char buf[384];
+  tickInvalid(s, pid, 100);
+  pid.paramsJson(buf, sizeof(buf));
+  TEST_ASSERT_NOT_NULL(strstr(buf, "\"autotuneState\":\"running\""));
+
+  tickInvalid(s, pid, 1);
+  pid.paramsJson(buf, sizeof(buf));
+  TEST_ASSERT_NOT_NULL(strstr(buf, "\"autotuneState\":\"idle\""));
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, a.writes.back());
+  TEST_ASSERT_TRUE(pid.enabled());
+
+  // Back to normal control with the previous gains.
+  s.valid = true;
+  s.value = 49.5f;
   s.tick();
   pid.tick();
-  TEST_ASSERT_EQUAL(0u, a.writes.size());
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.5f, a.writes.back());
+}
+
+void test_sensor_failure_keeps_finished_autotune() {
+  MockSensor s("t1", tempMeta());
+  MockActuator a("o1", dutyMeta());
+  PIDController pid("pid", s, a, 0.0f, 1.0f);
+  pid.autotune(TuningMethod::ZieglerNichols);
+  s.tick();
+  pid.tick();  // native: completes at once
+  TEST_ASSERT_TRUE(pid.isAutotuneDone());
+
+  tickInvalid(s, pid, 101);
+  TEST_ASSERT_TRUE(pid.isAutotuneDone());
 }
 
 void test_autotune_start_runs_and_enables() {
@@ -243,7 +358,12 @@ int main(int, char**) {
   RUN_TEST(test_step_response_positive_error_produces_positive_output);
   RUN_TEST(test_step_response_negative_error_produces_zero_or_min_output);
   RUN_TEST(test_params_json_roundtrip);
-  RUN_TEST(test_invalid_reading_skips_tick);
+  RUN_TEST(test_short_dropout_holds_output);
+  RUN_TEST(test_sensor_failure_writes_min_output_and_recovers);
+  RUN_TEST(test_sensor_dead_from_start_writes_min_output);
+  RUN_TEST(test_enable_restarts_grace_period);
+  RUN_TEST(test_sensor_failure_aborts_autotune);
+  RUN_TEST(test_sensor_failure_keeps_finished_autotune);
   RUN_TEST(test_autotune_start_runs_and_enables);
   RUN_TEST(test_autotune_start_with_method);
   RUN_TEST(test_autotune_stop_returns_to_idle);

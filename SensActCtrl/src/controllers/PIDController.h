@@ -20,6 +20,9 @@ namespace detail { class PidEngine; }
 // wrapper enforces AutoTunePID's 100 ms minimum update interval: tick()
 // calls into update() at most every 100 ms regardless of how often it is
 // invoked from loop().
+//
+// Invalid reading: the output holds for kInvalidGraceMs, then goes to
+// minOutput until the sensor is back; a running AutoTune is aborted.
 class PIDController : public Controller {
  public:
   PIDController(const char* id, Sensor& sensor, Actuator& actuator,
@@ -95,6 +98,8 @@ class PIDController : public Controller {
   bool autotuneStarted_ = false;
   bool autotuneCompleted_ = false;
   uint32_t lastTickMs_ = 0;
+  bool invalid_ = false;  // last tick had no valid reading
+  uint32_t invalidSinceMs_ = 0;
 };
 
 }  // namespace SensActCtrl

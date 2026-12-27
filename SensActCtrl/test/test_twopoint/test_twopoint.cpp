@@ -12,6 +12,9 @@ using SensActCtrl::Quantity;
 using SensActCtrl::test::MockSensor;
 using SensActCtrl::test::MockActuator;
 
+namespace SensActCtrl { void twoPointSetMillisForTest(uint32_t ms); }
+using SensActCtrl::twoPointSetMillisForTest;
+
 static SensorMeta tempMeta() {
   return SensorMeta{ValueKind::Continuous, Quantity::Temperature, "\xc2\xb0""C",
                     -55.0f, 125.0f, 0.0625f};
@@ -95,16 +98,89 @@ void test_inverted_cooling_logic() {
   TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, a.writes.back());
 }
 
-void test_invalid_reading_leaves_actuator_alone() {
+static void tickAt(uint32_t ms, MockSensor& s, TwoPointController& c) {
+  twoPointSetMillisForTest(ms);
+  s.tick();
+  c.tick();
+}
+
+void test_short_dropout_holds_output() {
   MockSensor s("t1", tempMeta());
   MockActuator a("o1", switchMeta());
   TwoPointController c("ctrl", s, a);
   c.setSetpoint(60.0f);
 
+  s.value = 50.0f;  // heat on
+  tickAt(1000, s, c);
   s.valid = false;
-  s.tick();
-  c.tick();
-  TEST_ASSERT_EQUAL(0u, a.writes.size());
+  tickAt(2000, s, c);
+  tickAt(11999, s, c);
+  TEST_ASSERT_EQUAL(1u, a.writes.size());
+
+  // A valid reading restarts the grace period.
+  s.valid = true;
+  tickAt(12000, s, c);
+  s.valid = false;
+  tickAt(13000, s, c);
+  tickAt(22999, s, c);
+  TEST_ASSERT_EQUAL(2u, a.writes.size());
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 1.0f, a.writes.back());
+}
+
+void test_sensor_failure_switches_off_and_recovers() {
+  MockSensor s("t1", tempMeta());
+  MockActuator a("o1", switchMeta());
+  TwoPointController c("ctrl", s, a);
+  c.setSetpoint(60.0f);
+
+  s.value = 50.0f;  // heat on
+  tickAt(1000, s, c);
+  s.valid = false;
+  tickAt(2000, s, c);
+  tickAt(12000, s, c);
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, a.writes.back());
+  TEST_ASSERT_TRUE(c.enabled());
+  TEST_ASSERT_TRUE(a.enabled());
+
+  // Back inside the deadband: starts from "off", not the stale "on".
+  s.valid = true;
+  s.value = 60.0f;
+  tickAt(13000, s, c);
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, a.writes.back());
+  s.value = 50.0f;
+  tickAt(14000, s, c);
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 1.0f, a.writes.back());
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 60.0f, c.setpoint());
+}
+
+void test_sensor_dead_from_start_switches_off() {
+  MockSensor s("t1", tempMeta());
+  MockActuator a("o1", switchMeta());
+  TwoPointController c("ctrl", s, a);
+  c.setSetpoint(60.0f);
+  a.write(1.0f);  // left on by someone else
+
+  s.valid = false;
+  tickAt(0, s, c);
+  tickAt(10000, s, c);
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, a.writes.back());
+}
+
+void test_enable_restarts_grace_period() {
+  MockSensor s("t1", tempMeta());
+  MockActuator a("o1", switchMeta());
+  TwoPointController c("ctrl", s, a);
+
+  s.valid = false;
+  tickAt(1000, s, c);
+  c.setEnabled(false);
+  c.setEnabled(true);
+  const size_t n = a.writes.size();
+  tickAt(20000, s, c);
+  tickAt(29999, s, c);
+  TEST_ASSERT_EQUAL(n, a.writes.size());
+  tickAt(30000, s, c);
+  TEST_ASSERT_EQUAL(n + 1, a.writes.size());
 }
 
 void test_params_json_roundtrip() {
@@ -161,7 +237,10 @@ int main(int, char**) {
   RUN_TEST(test_heating_turns_off_above_setpoint_plus_hyst);
   RUN_TEST(test_deadband_holds_previous_state);
   RUN_TEST(test_inverted_cooling_logic);
-  RUN_TEST(test_invalid_reading_leaves_actuator_alone);
+  RUN_TEST(test_short_dropout_holds_output);
+  RUN_TEST(test_sensor_failure_switches_off_and_recovers);
+  RUN_TEST(test_sensor_dead_from_start_switches_off);
+  RUN_TEST(test_enable_restarts_grace_period);
   RUN_TEST(test_params_json_roundtrip);
   RUN_TEST(test_disable_switches_off_and_disables_actuator);
   return UNITY_END();

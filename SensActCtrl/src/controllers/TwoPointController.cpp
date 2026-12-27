@@ -4,6 +4,16 @@
 #include <string.h>
 #include <stdlib.h>
 
+#if defined(ARDUINO)
+  #include <Arduino.h>
+#else
+  static uint32_t g_mockMillis = 0;
+  static uint32_t millis() { return g_mockMillis; }
+  namespace SensActCtrl {
+    void twoPointSetMillisForTest(uint32_t ms) { g_mockMillis = ms; }
+  }
+#endif
+
 namespace SensActCtrl {
 
 TwoPointController::TwoPointController(const char* id, Sensor& sensor,
@@ -13,7 +23,16 @@ TwoPointController::TwoPointController(const char* id, Sensor& sensor,
 void TwoPointController::tick() {
   if (!enabled()) return;
   const Reading r = sensor_->channel(channel_).reading;
-  if (!r.valid) return;  // no reading yet — leave actuator alone
+  if (!r.valid) {
+    const uint32_t now = millis();
+    if (!invalid_) { invalid_ = true; invalidSinceMs_ = now; }
+    if (now - invalidSinceMs_ >= kInvalidGraceMs) {
+      currentlyOn_ = false;
+      actuator_->write(0.0f);
+    }
+    return;
+  }
+  invalid_ = false;
 
   const float lowThresh = setpoint_ + hystLow_;
   const float highThresh = setpoint_ + hystHigh_;
@@ -32,6 +51,7 @@ void TwoPointController::tick() {
 }
 
 void TwoPointController::applyEnabled(bool e) {
+  invalid_ = false;  // grace period starts over
   if (!e) {
     currentlyOn_ = false;
     actuator_->write(0.0f);

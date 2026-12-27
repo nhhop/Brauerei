@@ -94,7 +94,17 @@ void PIDController::tick() {
   if (lastTickMs_ != 0 && elapsed < 100) return;
 
   const Reading r = sensor_->channel(channel_).reading;
-  if (!r.valid) { lastTickMs_ = now; return; }
+  if (!r.valid) {
+    lastTickMs_ = now;
+    if (!invalid_) { invalid_ = true; invalidSinceMs_ = now; }
+    if (now - invalidSinceMs_ >= kInvalidGraceMs) {
+      // The gap ruins a running measurement; a finished one stays "done".
+      if (!autotuneCompleted_) stopAutotune();
+      actuator_->write(minOutput_);
+    }
+    return;
+  }
+  invalid_ = false;
 
   // Detect autotune completion: started + backend left Tune mode → done.
   if (autotuneStarted_ && !autotuneCompleted_ && !engine_->isTuneMode()) {
@@ -109,6 +119,7 @@ void PIDController::tick() {
 }
 
 void PIDController::applyEnabled(bool e) {
+  invalid_ = false;  // grace period starts over
   if (!e) actuator_->write(minOutput_);
   actuator_->setEnabled(e);
 }

@@ -206,6 +206,11 @@ Sollwert-Änderungsrate °/min für einen beliebigen Regler). Die vier
 Regler lesen standardmäßig Kanal 0 ihres Sensors; `setChannel(idx)` wählt
 einen anderen Kanal eines Mehrkanal-Sensors, und `paramsJson` meldet ihn als
 `sensor: "<id>.<key>"` (bei Einkanal-Sensoren wie bisher die nackte ID).
+**Ungültiger Messwert:** `DualStageController` und `SplitRangePIDController`
+schalten sofort ab. `TwoPointController` und `PIDController` halten den
+Ausgang 10 s (`kInvalidGraceMs`, überbrückt einzelne Lesefehler) und schreiben
+danach 0 bzw. `minOutput`; der PID bricht dabei ein laufendes AutoTune ab.
+Alle bleiben eingeschaltet und regeln weiter, sobald der Wert wieder gültig ist.
 
 **Transport** (`src/transport/`): `ITransport`-Interface
 (`publish`/`subscribe`/`unsubscribe`/`tick`/`connected`/`lastErrorMessage`;
