@@ -18,6 +18,9 @@ namespace SensActCtrl {
 // positive (+0.5), giving a deadband around the setpoint.
 //
 // setInverted(true) reverses the logic for cooling applications.
+//
+// Invalid reading: the output holds for kInvalidGraceMs, then switches off
+// until the sensor is back.
 class TwoPointController : public Controller {
  public:
   TwoPointController(const char* id, Sensor& sensor, Actuator& actuator);
@@ -55,6 +58,8 @@ class TwoPointController : public Controller {
   float hystHigh_ = 0.5f;
   bool inverted_ = false;
   bool currentlyOn_ = false;
+  bool invalid_ = false;  // last tick had no valid reading
+  uint32_t invalidSinceMs_ = 0;
 };
 
 }  // namespace SensActCtrl

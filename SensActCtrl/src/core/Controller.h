@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stddef.h>
+#include <stdint.h>
 
 namespace SensActCtrl {
 
@@ -61,6 +62,12 @@ class Controller {
   virtual float rangeMax() const { return rangeMax_; }
 
  protected:
+  // How long PID and TwoPoint hold their last output on an invalid reading
+  // before they fall back to the safe one. Rides out a few failed reads (a
+  // 12-bit DS18B20 delivers one every ~750 ms) without letting a heater run
+  // on for long with a dead sensor.
+  static constexpr uint32_t kInvalidGraceMs = 10000;
+
   // Called on an actual enable-state change (never on a redundant set).
   // Subclasses write their safe output on disable — tick() stops writing
   // once disabled — and switch their actuators along. Default: nothing.
