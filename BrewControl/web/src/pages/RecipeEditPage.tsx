@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { route } from 'preact-router';
 import { Ellipsis } from 'lucide-preact';
-import { saveJson } from '../api';
+import { ConflictError, carryRev, saveJson } from '../api';
 import { getBrewery, listBrewhouses, type Brewery, type Brewhouse } from '../brewhouse';
 import { brewsOfRoot, brewsOfVersion, listBrews, newBrew, saveBrew, type BrewSummary } from '../brews';
 import {
@@ -44,7 +44,7 @@ export function RecipeEditPage({ id }: { path?: string; id?: string }) {
   const [saved, setSaved] = useState<Recipe | null>(null);
   const [draft, setDraft] = useState<Recipe | null>(null);
   const [loadState, setLoadState] = useState<'loading' | 'missing' | 'error'>('loading');
-  const [saveError, setSaveError] = useState(false);
+  const [saveError, setSaveError] = useState<boolean | 'conflict'>(false);
   const [tab, setTab] = useState('overview');
   const [brewhouses, setBrewhouses] = useState<Brewhouse[] | null>(null);
   const [brewery, setBrewery] = useState<Brewery | null>(null);
@@ -93,7 +93,7 @@ export function RecipeEditPage({ id }: { path?: string; id?: string }) {
   }
 
   // updatedAt and the list figures only change on save, so they must not count as an edit.
-  const core = (r: Recipe) => JSON.stringify({ ...r, updatedAt: 0, ogPlato: 0, abvPct: 0, ibu: 0, ebc: 0 });
+  const core = (r: Recipe) => JSON.stringify({ ...r, _rev: 0, updatedAt: 0, ogPlato: 0, abvPct: 0, ibu: 0, ebc: 0 });
   const dirty = core(draft) !== core(saved);
   const View = TABS.find((t) => t.id === tab)!.view;
   // The versions of this recipe, the saved state of the open one included even
@@ -153,9 +153,23 @@ export function RecipeEditPage({ id }: { path?: string; id?: string }) {
       return;
     }
     saveRecipe({ ...draft!, ...figures })
-      .then(setSaved)
-      .catch(() => setSaveError(true));
+      .then((s) => { setSaved(s); setDraft((d) => d && carryRev(d, s)); })
+      .catch((e) => setSaveError(e instanceof ConflictError ? 'conflict' : true));
   }
+
+  // Someone else saved this version meanwhile: take theirs, or keep both.
+  const takeTheirs = () => act(async () => {
+    const r = await getRecipe(saved!.id);
+    setSaved(r);
+    setDraft(r);
+    setSaveError(false);
+  }, 'Rezept konnte nicht geladen werden.');
+  const keepBoth = () => act(async () => {
+    const current = groupVersions(await listRecipes()).find((g) => rootOf(g[0]) === rootOf(saved!)) ?? versions;
+    const v = await saveRecipe(newVersion(draft!, current));
+    setSaveError(false);
+    route(`/rezepte/${v.id}`);
+  }, 'Neue Version konnte nicht angelegt werden.');
 
   const createBrew = () => act(async () => {
     const b = await saveBrew(newBrew(saved!, brewList));
@@ -210,7 +224,14 @@ export function RecipeEditPage({ id }: { path?: string; id?: string }) {
           </div>
         </div>
       </header>
-      {saveError && <p class="mt-2 text-sm text-critical">Speichern fehlgeschlagen. Das Rezept ist nur im Browser vorhanden, bis es gespeichert ist.</p>}
+      {saveError === 'conflict' && (
+        <div class="mt-2 flex flex-wrap items-center gap-2 text-sm">
+          <span class="text-critical">Das Rezept wurde inzwischen an anderer Stelle geändert. Deine Änderungen sind noch nicht gespeichert.</span>
+          <button type="button" class={btnSecondary} onClick={keepBoth}>Als neue Version speichern</button>
+          <button type="button" class={btnSecondary} onClick={takeTheirs}>Verwerfen und neu laden</button>
+        </div>
+      )}
+      {saveError === true && <p class="mt-2 text-sm text-critical">Speichern fehlgeschlagen. Das Rezept ist nur im Browser vorhanden, bis es gespeichert ist.</p>}
       {actionError && <p class="mt-2 text-sm text-critical">{actionError}</p>}
       {usedBy.length > 0 && (
         <p class="mt-2 text-sm text-muted">

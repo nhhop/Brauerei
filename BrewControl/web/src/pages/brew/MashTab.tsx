@@ -15,6 +15,7 @@ import { BrewTimer } from './BrewTimer';
 import { DeviceList } from './DeviceList';
 import { MashCourse } from './MashCourse';
 import { MeasureRow, fmtNum } from './MeasureRow';
+import { ON_SERVER } from '../../runtime';
 import type { Patch } from './PrepTab';
 
 const labelOf = (key: MeasureKey | 'mashPhAcid') => (key === 'mashPhAcid' ? 'pH nach der Säure' : MEASUREMENTS.find((m) => m.key === key)!.label);
@@ -72,7 +73,7 @@ export function MashTab({ brew, recipe, inputs, targets, liveEntries, snap, edit
 
   // Regulated, the program sets the controller of the mash's heater. A step
   // ends at the measurement's sensor, else at the one the controller regulates on.
-  const regulated = isRegulated(inputs.bh);
+  const regulated = !ON_SERVER && isRegulated(inputs.bh);
   const control = mashControlOf(inputs.bh, snap, mash?.boilC ?? 100);
   const mashSensor = liveSensor(inputs, snap, 'mashTemp');
   const sensors = {
@@ -180,12 +181,12 @@ export function MashTab({ brew, recipe, inputs, targets, liveEntries, snap, edit
                 soll={r.tempC} value={brew.restTemps?.[r.step.id]} sensor={sensorOf('mashTemp')} disabled={!editable}
                 onSave={(x) => patch((b) => setRestTemp(b, r.step.id, x))} />
             ))}
-            <div class="mt-4">
+            {!ON_SERVER && <div class="mt-4">
               <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Timer</h3>
               <BrewTimer brew={brew} field="mashProgramId" build={() => mashTimerProgram(brew.number, mash.rows, sensors)}
                 startLabel="Maischen starten" snap={snap} editable={editable} patch={patch} watch={watch}
                 intro={`Ein Programm auf dem Gerät führt durch die Rasten und meldet sich auch bei geschlossener Seite: Heizen und Zugaben bestätigst du mit „Weiter“${sensors.mash || sensors.strike ? ', ein verknüpfter Fühler beendet das Heizen von selbst' : ''}.`} />
-            </div>
+            </div>}
           </>
         )}
       </Card>

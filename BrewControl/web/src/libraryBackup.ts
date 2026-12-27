@@ -2,7 +2,7 @@
 // recipe file and the brew file leave out: brewhouses, brewery, profiles, the
 // cellar, own ingredients and the stock. Read and written raw (no normalize,
 // no new updatedAt), one request at a time like docBundle.ts.
-import { VALID_ID } from './docBundle';
+import { VALID_ID, withoutRev } from './docBundle';
 
 const TYPE = 'brewcontrol-library';
 
@@ -52,7 +52,7 @@ export async function exportLibrary(): Promise<string> {
   const b = await fetch('/api/brewery');
   if (b.ok) bundle.brewery = await b.json();
   else if (b.status !== 404) await failed(b);
-  return JSON.stringify(bundle);
+  return JSON.stringify(bundle, withoutRev);
 }
 
 export function parseLibrary(text: string): Library {

@@ -15,6 +15,7 @@ import type { LogConfig, Snapshot } from '../../types';
 import { Card } from '../recipe/fields';
 import { inp } from '../../ui';
 import { LogButton, pickLog } from './MashCourse';
+import { ON_SERVER } from '../../runtime';
 import type { Patch } from './PrepTab';
 
 // The log is read from a little before the pitching to two days after the plan.
@@ -102,7 +103,7 @@ export function FermentCourse({ brew, fermenter, phases, snap, editable, patch, 
   const [data, setData] = useState<LogData | null>(null);
   useEffect(() => {
     let alive = true;
-    getLogs().then((l) => alive && setLogs(l)).catch(() => alive && setLogs([]));
+    (ON_SERVER ? Promise.resolve([]) : getLogs()).then((l) => alive && setLogs(l)).catch(() => alive && setLogs([]));
     return () => { alive = false; };
   }, []);
 
@@ -161,7 +162,8 @@ export function FermentCourse({ brew, fermenter, phases, snap, editable, patch, 
     }
   };
 
-  const hint = !fermenter ? 'Ohne Gärplatz zeigt der Verlauf nur den Plan und deine Messungen.'
+  const hint = ON_SERVER ? undefined
+    : !fermenter ? 'Ohne Gärplatz zeigt der Verlauf nur den Plan und deine Messungen.'
     : !sensorId ? 'Der Gärplatz hat keinen Temperaturfühler; der Verlauf zeigt nur den Plan und deine Messungen.'
     : logs === null ? undefined
     : !log ? 'Kein Log zeichnet den Fühler des Gärplatzes auf.'
@@ -184,7 +186,7 @@ export function FermentCourse({ brew, fermenter, phases, snap, editable, patch, 
     <Card title="Gärverlauf" action={select}>
       {pitchedAt === undefined ? (
         <p class="text-sm text-muted">
-          Mit „Angestellt“ liegt der Gärplan auf der Uhr, und das Diagramm vergleicht ihn mit dem Gerätelog und deinen Messungen.
+          Mit „Angestellt“ liegt der Gärplan auf der Uhr, und das Diagramm vergleicht ihn mit {ON_SERVER ? 'deinen Messungen' : 'dem Gerätelog und deinen Messungen'}.
         </p>
       ) : (
         <>
@@ -199,7 +201,7 @@ export function FermentCourse({ brew, fermenter, phases, snap, editable, patch, 
         </>
       )}
       {hint && <p class="mt-2 text-xs text-muted">{hint}</p>}
-      {fermenter && sensorId && logs !== null && !log && (
+      {!ON_SERVER && fermenter && sensorId && logs !== null && !log && (
         <LogButton busy={creating} disabled={!editable} error={createError} onClick={() => void addLog()}
           what={`„Gärplatz ${fermenterName}“ zeichnet ${listing(['den Fühler', controller && 'den Sollwert des Reglers', fermenter.densitySensor && 'den Dichtesensor'])} jede Minute auf${controller ? ', solange der Regler an ist' : ''}.`} />
       )}

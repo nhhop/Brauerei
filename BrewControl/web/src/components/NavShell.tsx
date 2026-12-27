@@ -43,8 +43,9 @@ const footerItems: NavItem[] = [
   { href: '/settings', label: 'Einstellungen', icon: Settings, match: (p) => p.startsWith('/settings') },
 ];
 
-export function NavShell({ children, alertCount = 0, onBell, showLogout = false, onLogout, onEmergencyStop }: {
+export function NavShell({ children, documentsOnly = false, alertCount = 0, onBell, showLogout = false, onLogout, onEmergencyStop }: {
   children: ComponentChildren;
+  documentsOnly?: boolean;  // recipes and brews without the device pages (BrewServer)
   // Optional so the shell stays usable on its own; App supplies both.
   alertCount?: number;
   onBell?: () => void;
@@ -120,7 +121,7 @@ export function NavShell({ children, alertCount = 0, onBell, showLogout = false,
             class="flex items-center gap-3 rounded px-3 py-2 text-muted transition-colors hover:bg-subtle-hover hover:text-fg active:bg-subtle-pressed">
             <Menu size={20} class="shrink-0" />
           </button>
-          {mainItems.filter((i) => !i.module || installed[i.module] === true).map(renderItem)}
+          {mainItems.filter((i) => (i.module ? installed[i.module] === true : !documentsOnly)).map(renderItem)}
         </div>
         <div class="mt-auto flex flex-col gap-1 p-2">
           {onEmergencyStop && (

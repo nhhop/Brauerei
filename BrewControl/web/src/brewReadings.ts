@@ -2,7 +2,7 @@
 // during fermentation and maturation. One document per brew in
 // /api/brews/<id>/readings (SD boards), apart from the brew itself so a brew
 // stays under the firmware's 16 KB body limit however often it is measured.
-import { failed } from './api';
+import { failed, putDoc } from './api';
 import { apparentExtractFromRefractometer } from './brewMath';
 import { VALID_ID } from './docBundle';
 import { sgToPlato, type GravityUnit } from './gravityUnits';
@@ -12,7 +12,7 @@ import { sgToPlato, type GravityUnit } from './gravityUnits';
 export type ReadingKind = 'gravity' | 'brix' | 'temp' | 'ph';
 
 export interface Reading { at: number; kind: ReadingKind; v: number; note?: string }  // at: epoch ms
-export interface BrewReadings { id: string; readings: Reading[] }
+export interface BrewReadings { id: string; readings: Reading[]; _rev?: string }
 
 export const KIND_LABEL: Record<ReadingKind, string> = {
   gravity: 'Dichte', brix: 'Dichte (Refraktometer)', temp: 'Temperatur', ph: 'pH',
@@ -80,18 +80,13 @@ export async function getReadings(id: string): Promise<BrewReadings> {
   if (r.status === 404) return { id, readings: [] };
   if (!r.ok) await failed(r);
   const doc = (await r.json()) as Partial<BrewReadings>;
-  return { id, readings: Array.isArray(doc.readings) ? doc.readings : [] };
+  return { id, readings: Array.isArray(doc.readings) ? doc.readings : [], ...(doc._rev && { _rev: doc._rev }) };
 }
 
-export async function saveReadings(doc: BrewReadings): Promise<void> {
+export async function saveReadings(doc: BrewReadings): Promise<BrewReadings> {
   if (!VALID_ID.test(doc.id)) throw new Error('ungültige ID');
   if (!fitsLimit(doc)) throw new Error('Zu viele Messungen: Der Speicher des Geräts nimmt höchstens etwa 300 je Sud auf.');
-  const res = await fetch(urlOf(doc.id), {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(doc),
-  });
-  if (!res.ok) await failed(res);
+  return putDoc(urlOf(doc.id), doc);
 }
 
 // The newest reading that gives a gravity, in °P with two decimals: what the

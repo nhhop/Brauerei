@@ -157,7 +157,8 @@ Heute gewinnt still, wer zuletzt speichert. Mit mehreren Geräten und Personen r
 - **Sude:** `patchBrew()` ändert schon heute nur ein Feld an einer frischen Kopie. Bei 412 wird neu gelesen
   und noch einmal angewendet, der Nutzer merkt nichts.
 - **Rezepte:** Hinweis „inzwischen geändert“ mit der Wahl zwischen neu laden und als neue Version speichern.
-- **Sudnummer** ist je Brauerei eindeutig, der Server vergibt sie (heute rechnet der Browser „höchste plus eins“).
+- **Sudnummer:** rechnet vorerst weiter der Browser („höchste plus eins“). Eine im Server erzwungene Eindeutigkeit
+  würde das Einspielen von Suden mehrerer Boards blockieren (Spec S1).
 
 ## Web-UI: eine Codebasis
 

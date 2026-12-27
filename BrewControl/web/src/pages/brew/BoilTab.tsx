@@ -16,6 +16,7 @@ import { num } from './amounts';
 import { BrewTimer } from './BrewTimer';
 import { DeviceList } from './DeviceList';
 import { EffRow, MeasureRow, fmtNum } from './MeasureRow';
+import { ON_SERVER } from '../../runtime';
 import type { Patch } from './PrepTab';
 
 const LABEL: Partial<Record<MeasureId, string>> = {
@@ -96,12 +97,12 @@ export function BoilTab({ brew, recipe, inputs, targets, snap, editable, patch, 
   return (
     <>
       {!editable && <p class="mb-3 text-sm text-muted">Ist-Werte, Haken, Mengen und der Timer lassen sich ab dem Brautag-Start eintragen.</p>}
-      <Card title="Kochtimer">
+      {!ON_SERVER && <Card title="Kochtimer">
         <BrewTimer brew={brew} field="boilProgramId" startLabel="Kochen starten" summary={timerLine}
           build={() => boilTimerProgram(brew.number, recipe.boil, boilAdditions(recipe, inputs.entries, brew.rowAmounts))}
           snap={snap} editable={editable} patch={patch}
           intro="Ein Programm auf dem Gerät zählt die Kochzeit und meldet jede Gabe, auch bei geschlossener Seite. Starte es beim Anheizen: Vorderwürzehopfen, Kochbeginn und Kochende bestätigst du mit „Weiter“." />
-      </Card>
+      </Card>}
 
       <Card title="Vor dem Kochen">
         {row('preBoilPh')}

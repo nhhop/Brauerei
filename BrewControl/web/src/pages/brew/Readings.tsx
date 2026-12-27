@@ -50,8 +50,7 @@ export function Readings({ doc, onDoc, og, editable }: {
 
   const save = async (next: BrewReadings) => {
     try {
-      await saveReadings(next);
-      onDoc(next);
+      onDoc(await saveReadings(next));
       setError(undefined);
       return true;
     } catch (e) {

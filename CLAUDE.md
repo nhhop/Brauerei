@@ -7,7 +7,8 @@ This file provides shared guidance for Claude Code when working anywhere in this
 ```
 Brauerei/
 ├── SensActCtrl/   ESP32-Library: generische Sensor/Aktor/Regler-Primitive + Remote-Transporte
-└── BrewControl/   Web-UI Consumer: Firmware (ESPAsyncWebServer) + Preact-SPA (Vite)
+├── BrewControl/   Web-UI Consumer: Firmware (ESPAsyncWebServer) + Preact-SPA (Vite)
+└── BrewServer/    Server für Rezepte und Sude (Node, PGlite); nutzt die Web-UI aus BrewControl/web
 ```
 
 **Verhältnis:** SensActCtrl stellt die Domain-Abstraktionen bereit (`Registry`, `Sensor`, `Actuator`, `Controller`, `RegistrySnapshot`). BrewControl nutzt diese Library unverändert und fügt HTTP + SSE Transport sowie das Browser-Frontend hinzu. Die Library ist frontend-agnostisch — `serializeRegistry()` emittiert bereits das vollständige JSON-State.
@@ -39,6 +40,14 @@ cd BrewControl/web
 pnpm install
 pnpm dev                         # HMR auf :5173, /api → ESP32
 pnpm build                       # → web/dist/, auf SD-Karte kopieren
+pnpm build:server                # → web/dist-server/, Oberfläche für BrewServer
+pnpm typecheck
+
+# BrewServer
+cd BrewServer
+pnpm install
+pnpm start                       # http://localhost:8080, Anmelde-Code steht in der Konsole
+pnpm test
 pnpm typecheck
 ```
 
@@ -55,6 +64,7 @@ davon, welches Teilprojekt eine Änderung betrifft:
 - **`SensActCtrl/README.md`**: Architektur-/API-Referenz — bleibt bewusst eigenständig verständlich, da die Library separat als PlatformIO-/Arduino-Paket veröffentlichbar ist (Standalone-Publish-Anspruch).
 - **`BrewControl/CLAUDE.md`**: BrewControl-spezifischer Kontext.
 - **`BrewControl/README.md`**: Architektur-Referenz, API-Übersicht, Setup/Build/Deploy, Troubleshooting.
+- **`BrewServer/README.md`**: Start, Einstellungen und Datensicherung des Servers; Konzept und Spec liegen unter `docs/superpowers/specs/2026-12-27-server-*.md`.
 - **`BrewControl/docs/openapi.yaml`**: maschinenlesbarer API-Vertrag (OpenAPI 3.1) — **Single Source of Truth** für alle HTTP-Endpoints der Firmware. Jede API-Änderung in `WebUI.cpp` muss im selben Commit hier nachgezogen werden.
 
 Vor substanziellen Änderungen: `PLAN.md` lesen. `SESSION.md` danach aktualisieren (neuer Eintrag, ggf. ältere abgeschlossene Themen nach `SESSION-archive.md` verschieben und im `SESSION.md`-Eintrag auf eine Kurzform kürzen).

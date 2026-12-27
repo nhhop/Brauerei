@@ -4,6 +4,7 @@ import { brewDevices } from '../../brewDevices';
 import type { Brewhouse, StepKey } from '../../brewhouse';
 import { controllerOwnerOf, programOwnerOf } from '../../ownership';
 import { fmtInterval } from '../../program';
+import { ON_SERVER } from '../../runtime';
 import type { Actuator, ProgramConfig, Snapshot } from '../../types';
 import { outputPct } from '../../components/ControllerCard';
 import { ToggleSwitch } from '../../components/ToggleSwitch';
@@ -19,7 +20,7 @@ export function DeviceList({ bh, steps, snap, active }: {
   snap: Snapshot | null;
   active: boolean;             // the brew is running
 }) {
-  const rows = bh ? brewDevices(bh, steps) : [];
+  const rows = bh && !ON_SERVER ? brewDevices(bh, steps) : [];
   const any = rows.length > 0;
   const [programs, setPrograms] = useState<ProgramConfig[]>([]);
   const [busy, setBusy] = useState<string | null>(null);

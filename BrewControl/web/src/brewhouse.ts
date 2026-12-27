@@ -1,4 +1,4 @@
-import { failed } from './api';
+import { carryRev, failed, putDoc } from './api';
 import { boilingPointC, pressureAtAltitudeHpa } from './brewMath';
 import { VALID_ID, uid } from './recipes';
 import { unitOf } from './refs';
@@ -765,14 +765,7 @@ export async function listBrewhouses(): Promise<Brewhouse[]> {
 
 export async function saveBrewhouse(bh: Brewhouse): Promise<Brewhouse> {
   if (!VALID_ID.test(bh.id)) throw new Error('ungültige ID');
-  const saved = { ...bh, updatedAt: Date.now() };
-  const r = await fetch(`${BASE}/${encodeURIComponent(bh.id)}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(saved),
-  });
-  if (!r.ok) await failed(r);
-  return saved;
+  return putDoc(`${BASE}/${encodeURIComponent(bh.id)}`, { ...bh, updatedAt: Date.now() });
 }
 
 export async function deleteBrewhouse(id: string): Promise<void> {
@@ -790,17 +783,10 @@ export async function getBrewery(): Promise<Brewery> {
 }
 
 // Without `waters`: they are stored as profiles of their own.
-export async function saveBrewery(b: Brewery): Promise<void> {
+export async function saveBrewery(b: Brewery): Promise<Brewery> {
   const rest = { ...b };
   delete rest.waters;
-  await putBrewery(rest);
+  return carryRev(b, await putBrewery(rest));
 }
 
-async function putBrewery(b: Brewery): Promise<void> {
-  const r = await fetch('/api/brewery', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(b),
-  });
-  if (!r.ok) await failed(r);
-}
+const putBrewery = (b: Brewery): Promise<Brewery> => putDoc('/api/brewery', b);

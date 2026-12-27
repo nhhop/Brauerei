@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { route } from 'preact-router';
 import { Ellipsis } from 'lucide-preact';
 import {
-  PHASES, STATUS_LABEL, deleteBrew, getBrew, headOf, listBrews, moveBrewDate, occupancyOverlaps, patchBrew, saveBrew,
+  PHASES, STATUS_LABEL, deleteBrew, getBrew, headOf, listBrews, moveBrewDate, occupancyOverlaps, patchBrew,
   summaryOf, withHead, type Brew, type BrewSummary, type HeadField,
 } from '../brews';
 import { brewInputs, brewTargets, withResults } from '../brewDay';
@@ -105,11 +105,10 @@ export function BrewPage({ id, snap }: { path?: string; id?: string; snap: Snaps
   // Every save carries the results the lists show (the brew's index line).
   const results = (b: Brew) => (day ? withResults(b, day.targets) : b);
 
-  async function persist(b: Brew) {
-    const s = await saveBrew(results(b));
-    setSaved(s);
-    setDraft(s);
-    setAll((l) => [...l.filter((x) => x.id !== s.id), summaryOf(s)]);
+  // What the start sets, on a fresh copy like every other brew day save: the
+  // stock is taken by then, so this must not fail because the brew moved on.
+  async function persistStart({ status, startedAt, frozen, booked, brewhouseId }: Brew) {
+    adopt(await patchBrew(saved!.id, (b) => results({ ...b, status, startedAt, frozen, booked, brewhouseId })));
   }
 
   // Takes what the server has and keeps the head edits not saved yet, except
@@ -321,7 +320,7 @@ export function BrewPage({ id, snap }: { path?: string; id?: string; snap: Snaps
 
       {dialog === 'start' && recipe && brewery && (
         <StartBrewDialog brew={saved} recipe={recipe} brewhouse={brewhouse} brewery={brewery} fermenter={fermenter}
-          onStarted={async (b) => { await persist(b); if (b.status === 'active') setDialog(null); }}
+          onStarted={async (b) => { await persistStart(b); if (b.status === 'active') setDialog(null); }}
           onClose={() => setDialog(null)} />
       )}
       <ConfirmModal open={dialog === 'delete'} title="Sud löschen?" confirmLabel="Löschen" destructive pending={busy}

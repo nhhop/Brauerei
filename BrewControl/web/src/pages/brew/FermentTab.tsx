@@ -21,6 +21,7 @@ import { DryHopList } from './DryHopList';
 import { FermentCourse } from './FermentCourse';
 import { formatIsoDate, toLocalInput } from './format';
 import { EffRow, MeasureRow } from './MeasureRow';
+import { ON_SERVER } from '../../runtime';
 import type { Patch } from './PrepTab';
 import { Readings, useReadings } from './Readings';
 
@@ -158,7 +159,7 @@ export function FermentTab({ brew, recipe, inputs, targets, snap, editable, patc
         {hints.map((h) => <p key={h} class="mt-2 text-sm text-caution">{h}</p>)}
       </Card>
 
-      <Card title="Gärprogramm">
+      {!ON_SERVER && <Card title="Gärprogramm">
         <BrewTimer brew={brew} field="fermentProgramId" startLabel="Gärprogramm starten" snap={snap} editable={editable && active} patch={patch}
           build={() => ({ name: generated.name, steps: generated.steps })} watch={setSeen}
           canStart={!!first}
@@ -167,7 +168,7 @@ export function FermentTab({ brew, recipe, inputs, targets, snap, editable, patc
           intro={control
             ? `Ein Programm auf dem Gerät führt die Gärung, auch bei geschlossener Seite: Zuerst wartet es auf das Anstellen („Weiter“ oder „Angestellt“), dann stellt es dem Regler „${controllerName}“ die Temperaturen der Phasen, mit Rampen, und meldet die Stopfgaben. Am Ende hält es die letzte Temperatur, bis „Weiter“ den Regler ausschaltet.`
             : 'Ohne Regler am Gärplatz ist das Programm ein Timer: Nach dem Anstellen meldet es, wann du welche Temperatur stellst und wann du stopfst oder den Hopfen entnimmst.'} />
-      </Card>
+      </Card>}
 
       <Card title="Anstellen">
         {row('batchVolume', dilutedHere ? 'mit dem Verschnitt' : undefined)}

@@ -3,6 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { ChevronDown, Plus } from 'lucide-preact';
 import { UnitBox } from '../../components/UnitBox';
 import { stepValue } from '../../numStep';
+import { ON_SERVER } from '../../runtime';
 import { btnSecondary, inp, unitInput, unitInputMuted } from '../../ui';
 
 export function Card({ title, action, children }: {
@@ -192,3 +193,7 @@ export function Select({ value, groups, onChange, empty = '— keins —', missi
 }
 
 export const itemText = (item: { id: string; label?: string }) => (item.label ? `${item.label} (${item.id})` : item.id);
+
+// A linked sensor, controller or actuator that is not in the list. Without
+// devices (BrewServer) nothing is, which does not mean it is gone.
+export const missingItem = (id: string | undefined) => (ON_SERVER ? id : `${id} (fehlt)`);

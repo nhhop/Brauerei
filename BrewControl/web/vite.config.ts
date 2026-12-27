@@ -14,10 +14,13 @@ export default defineConfig(({ mode }) => {
     // /settings/, not /). The server maps URL "/" to the SD/LittleFS "/www"
     // folder regardless of the on-disk path, so "/" is the correct root here.
     base: '/',
+    // `--mode server` builds the same pages for BrewServer (src/server/), with an
+    // entry and an output folder of its own.
     build: {
-      outDir: 'dist',
+      outDir: mode === 'server' ? 'dist-server' : 'dist',
       target: 'es2020',
       rollupOptions: {
+        ...(mode === 'server' && { input: 'server.html' }),
         output: {
           // An optional package (src/modules/<name>.ts) lands in dist/modules/<name>/
           // next to its manifest and data, so the release can leave the whole folder

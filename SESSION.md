@@ -3288,3 +3288,12 @@ Erstes stabiles Release unter Arduino Core 3: `dev` → `main` über PR #132 (Co
 - **Alarm (`41d7c7a`):** `DS18B20Sensor` meldet nach 10 s ohne gelungenes Lesen `fault()` „Fühler antwortet nicht“ (`kFaultAfterMs`), einzelne Fehllesungen bleiben still. Störungs-Alarm, Push, Sensorkarte und Display hingen schon an `fault()` und brauchten keine Änderung. Drei neue Tests (zwei davon vorher rot); der native Shim des DS18B20 hat dafür eine stellbare Uhr und Temperatur.
 - **Prüfung des Gesamtstands:** SensActCtrl 432/432, Firmware 227/227, LilyGo-Build ok.
 - **Nicht geprüft:** am Gerät. Der Test mit abgezogenem Fühler steht im Prompt für den Wasser-Testlauf vor dem AutoTune. Rest in PLAN.md (stiller AutoTune-Abbruch, SplitRange-AutoTune, `MAX31865Sensor` ohne `fault()`).
+
+## 2026-12-27 — BrewServer, Etappe S1 (Branch `feat/server-s1`)
+
+- **Neu `BrewServer/`:** Node 22, Hono, PostgreSQL im Prozess (PGlite, weil weder Docker noch PostgreSQL installiert sind). Dieselben Dokument-Routen wie das Board, Trennung der Brauereien per Row-Level Security, Anmeldung per Magic Link (Code im Server-Log, kein Mailversand). [Spec](docs/superpowers/specs/2026-12-27-server-s1-design.md), Start in `BrewServer/README.md`.
+- **Revisionen:** Der Server gibt jedem Dokument `_rev` mit und lehnt veraltete Stände mit 412 ab. In der Web-UI schreiben alle Dokumente jetzt über `putDoc()` (`api.ts`); `patchBrew()` wendet eine Änderung bei einem Konflikt erneut an, der Rezept-Editor bietet „Als neue Version speichern“ und „Verwerfen und neu laden“. Das Board kennt keine Revisionen, dort ändert sich nichts.
+- **Web-UI:** zweiter Einstieg `src/server/` (`pnpm build:server`), `ON_SERVER` (`runtime.ts`) blendet Timer, Programme, Geräte und Log-Auswahl aus. Der Sud-Start schreibt jetzt auf eine frische Kopie des Suds.
+- **Tests:** BrewServer 22/22 (neu), Web 845/845 (7 neu), Typecheck beider Projekte, beide Web-Builds ok.
+- **Im Browser geprüft (localhost, Kopie der LilyGo-Daten):** Anmeldung, Einspielen der drei Sicherungen (6 Rezepte, 5 Sude, 21 Dokumente), alle Seiten und Sud-Reiter ohne Fehler, Rezeptkonflikt, Sud mit Lagerbuchung, fremde Änderung während eines Messwerts (beides bleibt), Messungen und Verkostung mehrfach gespeichert, abgelaufene Sitzung mit ungespeichertem Entwurf, harter Abbruch und Neustart. Sud #6 danach inhaltsgleich mit dem Original.
+- **Nicht geprüft:** Speichern mit der neuen Web-UI am Board, Zugriff vom Handy im Heimnetz.

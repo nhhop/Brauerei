@@ -1,7 +1,7 @@
 // Recipe model + store. Recipes live on the device's SD card behind /api/recipes
 // (SD boards only); the functions at the bottom are the only persistence surface.
 
-import { failed } from './api';
+import { failed, putDoc } from './api';
 import { importBundle, makeBundle, parseBundle, type BundleKind } from './docBundle';
 
 export { VALID_ID } from './docBundle';
@@ -392,14 +392,7 @@ async function fetchList(): Promise<RecipeSummary[]> {
   return (await r.json()) as RecipeSummary[];
 }
 
-async function put(r: Recipe): Promise<void> {
-  const res = await fetch(urlOf(r.id), {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(r),
-  });
-  if (!res.ok) await failed(res);
-}
+const put = (r: Recipe): Promise<Recipe> => putDoc(urlOf(r.id), r);
 
 // Before the SD storage, recipes lived in this browser's localStorage. Uploads
 // the ones the device does not have yet (the device wins on a clash) and drops
@@ -430,9 +423,7 @@ export async function getRecipe(id: string): Promise<Recipe | null> {
 }
 
 export async function saveRecipe(r: Recipe): Promise<Recipe> {
-  const saved = { ...r, updatedAt: Date.now() };
-  await put(saved);
-  return saved;
+  return put({ ...r, updatedAt: Date.now() });
 }
 
 export async function deleteRecipe(id: string): Promise<void> {

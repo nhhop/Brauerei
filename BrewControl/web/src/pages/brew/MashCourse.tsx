@@ -13,6 +13,7 @@ import { btnPrimary, btnSecondary, inp } from '../../ui';
 import { Card, Field } from '../recipe/fields';
 import { curveOf } from '../recipe/MashCurve';
 import { toLocalInput } from './format';
+import { ON_SERVER } from '../../runtime';
 import type { Patch } from './PrepTab';
 
 // The log is shown from a little before the plan to a little after it.
@@ -319,7 +320,7 @@ export function MashCourse({ brew, rows, bh, snap, editable, patch, suggestedAt 
   const [logs, setLogs] = useState<LogConfig[] | null>(null);
   useEffect(() => {
     let alive = true;
-    getLogs().then((l) => alive && setLogs(l)).catch(() => alive && setLogs([]));
+    (ON_SERVER ? Promise.resolve([]) : getLogs()).then((l) => alive && setLogs(l)).catch(() => alive && setLogs([]));
     return () => { alive = false; };
   }, []);
 
@@ -334,7 +335,8 @@ export function MashCourse({ brew, rows, bh, snap, editable, patch, suggestedAt 
   const [time, setTime] = useState('');
   useEffect(() => setTime(at === undefined ? '' : toLocalInput(at)), [at]);
 
-  const hint = !sensorId ? 'Im Sudhaus ist die Maischetemperatur mit keinem Fühler verknüpft; der Verlauf zeigt nur den Maischeplan.'
+  const hint = ON_SERVER ? undefined
+    : !sensorId ? 'Im Sudhaus ist die Maischetemperatur mit keinem Fühler verknüpft; der Verlauf zeigt nur den Maischeplan.'
     : logs === null ? undefined
     : !log ? 'Kein Log zeichnet den Maischefühler auf.'
     : !has(`sensor/${sensorId}`) ? `Das Log „${log.name}“ zeichnet den Maischefühler nicht auf.`
@@ -387,7 +389,7 @@ export function MashCourse({ brew, rows, bh, snap, editable, patch, suggestedAt 
       {at === undefined ? (
         <>
           <p class="mb-2 text-sm text-muted">
-            Mit „Eingemaischt“ liegt der Maischeplan auf der Uhr und das Diagramm vergleicht ihn mit dem Gerätelog.
+            Mit „Eingemaischt“ liegt der Maischeplan auf der Uhr{ON_SERVER ? '.' : ' und das Diagramm vergleicht ihn mit dem Gerätelog.'}
           </p>
           <button type="button" class={btnPrimary} disabled={!editable} onClick={() => mashedIn(Date.now())}>Eingemaischt</button>
         </>
@@ -408,7 +410,7 @@ export function MashCourse({ brew, rows, bh, snap, editable, patch, suggestedAt 
         </>
       )}
       {hint && <p class="mt-2 text-xs text-muted">{hint}</p>}
-      {sensorId && logs !== null && !log && (
+      {!ON_SERVER && sensorId && logs !== null && !log && (
         <LogButton busy={creating} disabled={!editable} error={createError} onClick={() => void addLog()}
           what={`„Sudhaus ${bh.name}“ zeichnet den Maischefühler${heat ? ' und die Heizleistung' : ''} alle 10 s auf${heatController ? ', solange der Regler an ist' : ''}.`} />
       )}

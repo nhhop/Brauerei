@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { carryRev } from '../api';
 import { route } from 'preact-router';
 import { Copy, Factory, Pencil, Plus, Trash2 } from 'lucide-preact';
 import {
@@ -130,7 +131,8 @@ function BreweryCard() {
 
   function save() {
     setState('saving');
-    saveBrewery(draft).then(() => { setSaved(draft); setState('idle'); }).catch(() => setState('error'));
+    saveBrewery(draft).then((s) => { setSaved(s); setDraft((d) => carryRev(d, s)); setState('idle'); })
+      .catch(() => setState('error'));
   }
 
   return (

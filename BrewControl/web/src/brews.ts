@@ -5,7 +5,7 @@
 // ingredients; "Brautag starten" copies them into `frozen` and takes the linked
 // stock lots' amounts from stock (`booked`). Brews live on the device's SD card
 // behind /api/brews, with an index like the recipes (RecipeFiles.h).
-import { failed } from './api';
+import { ConflictError, failed, putDoc } from './api';
 import type { Brewery, Brewhouse, MeasureKey } from './brewhouse';
 import { getReadings, saveReadings, type BrewReadings } from './brewReadings';
 import { getTasting, saveTasting, type BrewTasting } from './brewTasting';
@@ -13,6 +13,7 @@ import type { Fermenter } from './cellar';
 import { importBundle, makeBundle, type BundleKind } from './docBundle';
 import type { CatalogIngredient } from './ingredientCatalog';
 import { VALID_ID, rootOf, uid, versionOf, type Recipe } from './recipes';
+import { BREW_SUMMARY_FIELDS } from './summaryFields';
 
 export type BrewStatus = 'planned' | 'active' | 'done';
 
@@ -101,11 +102,7 @@ export type BrewSummary = Pick<Brew, 'id' | 'number' | 'name' | 'recipeId' | 'ro
   | 'brewDate' | 'fermenterId' | 'occupiedFrom' | 'occupiedUntil' | 'updatedAt'
   | 'ogPlato' | 'ogActual' | 'mashEffPct' | 'yieldPct' | 'bottledL' | 'abvPct' | 'attenuationPct' | 'fgPlato'>;
 
-export const SUMMARY_FIELDS = [
-  'id', 'number', 'name', 'recipeId', 'rootId', 'version', 'status', 'brewDate', 'fermenterId', 'occupiedFrom',
-  'occupiedUntil', 'updatedAt', 'ogPlato', 'ogActual', 'mashEffPct', 'yieldPct', 'bottledL', 'abvPct', 'attenuationPct',
-  'fgPlato',
-] as const satisfies readonly (keyof BrewSummary)[];
+export const SUMMARY_FIELDS = BREW_SUMMARY_FIELDS satisfies readonly (keyof BrewSummary)[];
 
 export const summaryOf = (b: Brew): BrewSummary =>
   Object.fromEntries(SUMMARY_FIELDS.filter((k) => b[k] !== undefined).map((k) => [k, b[k]])) as unknown as BrewSummary;
@@ -268,14 +265,9 @@ async function fetchList(): Promise<BrewSummary[]> {
   return (await r.json()) as BrewSummary[];
 }
 
-async function put(b: Brew): Promise<void> {
+async function put(b: Brew): Promise<Brew> {
   if (!VALID_ID.test(b.id)) throw new Error('ungültige ID');
-  const res = await fetch(urlOf(b.id), {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(b),
-  });
-  if (!res.ok) await failed(res);
+  return putDoc(urlOf(b.id), b);
 }
 
 // Newest first.
@@ -291,17 +283,22 @@ export async function getBrew(id: string): Promise<Brew | null> {
 }
 
 export async function saveBrew(b: Brew): Promise<Brew> {
-  const saved = { ...b, updatedAt: Date.now() };
-  await put(saved);
-  return saved;
+  return put({ ...b, updatedAt: Date.now() });
 }
 
 // Loads the brew fresh, changes it and writes it back, so what another device
-// saved in the meantime stays.
+// saved in the meantime stays. Where a save in between is noticed (ConflictError)
+// the change is made again on the then current brew, so `change` must bear that.
 export async function patchBrew(id: string, change: (b: Brew) => Brew | Promise<Brew>): Promise<Brew> {
-  const fresh = await getBrew(id);
-  if (!fresh) throw new Error('Sud nicht gefunden');
-  return saveBrew(await change(fresh));
+  for (let attempt = 1; ; attempt++) {
+    const fresh = await getBrew(id);
+    if (!fresh) throw new Error('Sud nicht gefunden');
+    try {
+      return await saveBrew(await change(fresh));
+    } catch (e) {
+      if (!(e instanceof ConflictError) || attempt === 3) throw e;
+    }
+  }
 }
 
 export async function deleteBrew(id: string): Promise<void> {

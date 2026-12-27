@@ -4,7 +4,7 @@
 // The user's own ingredients and stock lots live on the device's SD card
 // (/api/ingredients, /api/stock) and are merged in here.
 import { useEffect, useState } from 'preact/hooks';
-import { failed } from './api';
+import { failed, putDoc } from './api';
 import type { CatalogIngredient, StockLot, Vocabulary } from './ingredientCatalog';
 import { withLotEntries } from './stockLots';
 import { VALID_ID, unitOf, type IngredientKind } from './recipes';
@@ -81,12 +81,7 @@ async function list<T>(url: string): Promise<T[]> {
 
 async function put(url: string, doc: { id: string }): Promise<void> {
   if (!VALID_ID.test(doc.id)) throw new Error('ungültige ID');
-  const r = await fetch(`${url}/${encodeURIComponent(doc.id)}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(doc),
-  });
-  if (!r.ok) await failed(r);
+  await putDoc(`${url}/${encodeURIComponent(doc.id)}`, doc);
 }
 
 async function remove(url: string, id: string): Promise<void> {

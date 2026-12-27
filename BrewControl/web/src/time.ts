@@ -1,5 +1,6 @@
 import type { TimeSettings } from './types';
 import { getSettings } from './api';
+import { ON_SERVER } from './runtime';
 
 const DEFAULT_SETTINGS: TimeSettings = {
   ntpServer: 'pool.ntp.org',
@@ -14,6 +15,7 @@ const DEFAULT_SETTINGS: TimeSettings = {
 let cache: TimeSettings | null = null;
 let inflight: Promise<TimeSettings> | null = null;
 export function loadTimeSettings(): Promise<TimeSettings> {
+  if (ON_SERVER) return Promise.resolve(DEFAULT_SETTINGS);
   if (cache) return Promise.resolve(cache);
   if (!inflight) {
     inflight = getSettings()

@@ -16,7 +16,7 @@ import { TabBtn } from '../components/TabBtn';
 import type { Snapshot } from '../types';
 import { badgeAccent, badgeCaution, badgeCritical, btnPrimary, inp } from '../ui';
 import { BrewhouseSchema } from './BrewhouseSchema';
-import { Card, Field, NumInput, OptNum, Select, TextInput, itemText, type Opt } from './recipe/fields';
+import { Card, Field, NumInput, OptNum, Select, TextInput, itemText, missingItem, type Opt } from './recipe/fields';
 
 const LIST_URL = '/settings/anlage';
 const LAUTER_METHODS = ['Senkboden', 'Schlitzrohr', 'Malzrohr', 'Malzkorb', 'Sack', 'Ablassen in Zwischenbehälter'];
@@ -423,7 +423,7 @@ function DeviceRow({ bh, set, snap, device: d }: SectionProps & { snap: Snapshot
         {!d.manual && (d.kind === 'heater' ? (
           <Field label={kind.actuator}>
             <Select class="w-56" value={d.controller ? `c:${d.controller}` : d.actuator ? `a:${d.actuator}` : ''}
-              empty="— wählen —" missing={`${d.controller ?? d.actuator} (fehlt)`}
+              empty="— wählen —" missing={missingItem(d.controller ?? d.actuator)}
               groups={[
                 { label: 'Regler', opts: controllers.map((o) => ({ ...o, value: `c:${o.value}` })) },
                 { label: 'Aktoren', opts: actuators.map((o) => ({ ...o, value: `a:${o.value}` })) },
@@ -434,7 +434,7 @@ function DeviceRow({ bh, set, snap, device: d }: SectionProps & { snap: Snapshot
           </Field>
         ) : (
           <Field label={kind.actuator}>
-            <Select class="w-56" value={d.actuator ?? ''} empty="— wählen —" groups={[{ opts: actuators }]}
+            <Select class="w-56" value={d.actuator ?? ''} empty="— wählen —" missing={missingItem(d.actuator)} groups={[{ opts: actuators }]}
               onChange={(v) => patch({ actuator: v || undefined })} />
           </Field>
         ))}
@@ -651,7 +651,7 @@ function MeasurementsSection({ bh, set, snap }: SectionProps & { snap: Snapshot 
               <div key={m.key} id={anchor.measurement(m.key)}
                 class={`${card} flex flex-wrap items-center justify-between gap-2 py-2.5`}>
                 <span class="text-sm">{m.label} <span class="text-xs text-muted">({m.unit})</span></span>
-                <Select class="w-60" value={bh.measurements[m.key] ?? ''} empty="von Hand"
+                <Select class="w-60" value={bh.measurements[m.key] ?? ''} empty="von Hand" missing={missingItem(bh.measurements[m.key])}
                   groups={[{ label: 'Sensoren', opts: sensors }]} onChange={(v) => link(m.key, v)} />
               </div>
             ))}

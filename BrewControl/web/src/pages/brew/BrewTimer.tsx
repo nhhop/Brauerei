@@ -3,6 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { createProgram, controlProgram, deleteProgram, getPrograms } from '../../api';
 import type { Brew } from '../../brews';
 import { programIds } from '../../program';
+import { ON_SERVER } from '../../runtime';
 import type { ProgramConfig, ProgramStep, Snapshot } from '../../types';
 import { btnPrimary, btnSecondary } from '../../ui';
 import { ConfirmModal } from '../../components/ConfirmModal';
@@ -14,6 +15,7 @@ export const isActive = (p: ProgramConfig) => p.status === 'running' || p.status
 // Takes a brew's program off the device. One still running is stopped first,
 // which switches off what it drives; a finished one is only deleted.
 export async function dropProgram(id: string) {
+  if (ON_SERVER) return;
   const p = (await getPrograms().catch(() => [])).find((x) => x.id === id);
   if (p && isActive(p)) await controlProgram(id, 'stop');
   await deleteProgram(id).catch(() => {});

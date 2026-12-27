@@ -8,7 +8,32 @@ import type { TimeAxisMode } from './timeAxis';
 export async function failed(r: Response): Promise<never> {
   const body = await r.text();
   if (r.status === 401) window.dispatchEvent(new Event('bc:unauthorized'));
+  if (r.status === 412) throw new ConflictError('Inzwischen an anderer Stelle geändert, bitte neu laden.');
   throw new Error(`${r.status} ${body}`);
+}
+
+// A document changed since it was read. BrewServer puts a revision (`_rev`) into
+// the documents it hands out and refuses to overwrite a newer one; the boards
+// know no revisions, there the last write wins.
+export class ConflictError extends Error {}
+
+// Writes a document and returns it with the revision it now has. Go on working
+// with the returned one: the next save of the old one would be a conflict.
+export async function putDoc<T extends object>(url: string, doc: T): Promise<T> {
+  const r = await fetch(url, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(doc),
+  });
+  if (!r.ok) await failed(r);
+  const rev = r.headers.get('ETag')?.replace(/"/g, '');
+  return rev ? { ...doc, _rev: rev } : doc;
+}
+
+// `edited` as it is, on the revision of `saved`: for edits made while a save ran.
+export function carryRev<T extends object>(edited: T, saved: T): T {
+  const { _rev } = saved as { _rev?: string };
+  return _rev ? { ...edited, _rev } : edited;
 }
 
 async function postJson(url: string, body: unknown): Promise<void> {

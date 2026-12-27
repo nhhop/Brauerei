@@ -3,5 +3,6 @@ dist
 webui.tar
 webui-full.tar
 dist-slim
+dist-server
 .env.local
 .env.*.local

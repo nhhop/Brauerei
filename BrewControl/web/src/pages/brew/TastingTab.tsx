@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { carryRev } from '../../api';
 import { ChevronDown, ChevronRight } from 'lucide-preact';
 import {
   addTasting, customTerms, daysSinceBottling, emptyTasting, getTasting, removeTasting, saveTasting, updateTasting,
@@ -41,7 +42,8 @@ function useTastingDoc(brewId: string) {
     setState('saving');
     queue.current = queue.current.then(async () => {
       try {
-        await saveTasting(next);
+        const saved = await saveTasting(carryRev(next, latest.current!));
+        latest.current = carryRev(latest.current!, saved);
         setError(undefined);
         setState(dirty.current ? 'saving' : 'saved');
       } catch (e) {

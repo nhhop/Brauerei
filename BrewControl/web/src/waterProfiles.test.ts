@@ -12,7 +12,7 @@ function fakeStore(stored: WaterProfile[], fail?: 'list' | 'save' | 'brewery') {
   const store: WaterStore = {
     list: async () => { if (fail === 'list') throw new Error('404'); return [...stored]; },
     save: async (p) => { if (fail === 'save') throw new Error('500'); saved.push(p); return p; },
-    saveBrewery: async (b) => { if (fail === 'brewery') throw new Error('500'); breweries.push(b); },
+    saveBrewery: async (b) => { if (fail === 'brewery') throw new Error('500'); breweries.push(b); return b; },
   };
   return { store, saved, breweries };
 }

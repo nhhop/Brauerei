@@ -4,7 +4,7 @@
 // apart from the brew itself so it stays under the firmware's 16 KB body limit.
 // Descriptors only, no scores. The values of the choices are the ids of
 // tastingVocab.ts.
-import { failed } from './api';
+import { failed, putDoc } from './api';
 import { VALID_ID } from './docBundle';
 import { uid } from './recipes';
 
@@ -30,7 +30,7 @@ export interface Tasting {
   overall: { complexity?: string; styleFit?: string; enjoyment?: number; notes?: string };  // enjoyment: 1 to 5 stars
 }
 
-export interface BrewTasting { id: string; tastings: Tasting[] }
+export interface BrewTasting { id: string; tastings: Tasting[]; _rev?: string }
 
 export const emptyTasting = (at: number, id: string = uid()): Tasting => ({
   id,
@@ -133,16 +133,11 @@ export async function getTasting(id: string): Promise<BrewTasting> {
   if (r.status === 404) return { id, tastings: [] };
   if (!r.ok) await failed(r);
   const doc = (await r.json()) as Partial<BrewTasting>;
-  return { id, tastings: Array.isArray(doc.tastings) ? doc.tastings : [] };
+  return { id, tastings: Array.isArray(doc.tastings) ? doc.tastings : [], ...(doc._rev && { _rev: doc._rev }) };
 }
 
-export async function saveTasting(doc: BrewTasting): Promise<void> {
+export async function saveTasting(doc: BrewTasting): Promise<BrewTasting> {
   if (!VALID_ID.test(doc.id)) throw new Error('ungültige ID');
   if (!fitsLimit(doc)) throw new Error('Zu viele Verkostungen: Der Speicher des Geräts nimmt höchstens etwa 12 voll ausgefüllte je Sud auf.');
-  const res = await fetch(urlOf(doc.id), {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(doc),
-  });
-  if (!res.ok) await failed(res);
+  return putDoc(urlOf(doc.id), doc);
 }

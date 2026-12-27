@@ -19,8 +19,12 @@ export interface BundleKind {
 // `extra`: further properties of the bundle (the brews' readings), which an
 // older reader of the file leaves alone.
 export function makeBundle<T>(kind: BundleKind, docs: T[], extra: Record<string, unknown> = {}): string {
-  return JSON.stringify({ type: kind.type, version: 1, [kind.key]: docs, ...extra });
+  return JSON.stringify({ type: kind.type, version: 1, [kind.key]: docs, ...extra }, withoutRev);
 }
+
+// JSON.stringify replacer: the revisions BrewServer adds (api.ts, putDoc) stay
+// out of files, so restoring one overwrites and a board gets clean documents.
+export const withoutRev = (key: string, value: unknown) => (key === '_rev' ? undefined : value);
 
 export function parseBundle<T extends { id: string }>(kind: BundleKind, text: string): T[] {
   let bundle: Record<string, unknown>;
@@ -38,7 +42,7 @@ export function parseBundle<T extends { id: string }>(kind: BundleKind, text: st
 // Same id → overwritten. Stops at the first failure; running it again is safe,
 // so the message says how far it got.
 export async function importBundle<T extends { id: string }>(
-  kind: BundleKind, text: string, put: (doc: T) => Promise<void>,
+  kind: BundleKind, text: string, put: (doc: T) => Promise<unknown>,
   onProgress?: (done: number, total: number) => void,
 ): Promise<number> {
   const docs = parseBundle<T>(kind, text);

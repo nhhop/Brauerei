@@ -20,7 +20,7 @@ export const deleteWaterProfile = (id: string) => deleteDoc(BASE, id);
 export interface WaterStore {
   list: () => Promise<WaterProfile[]>;
   save: (p: WaterProfile) => Promise<WaterProfile>;
-  saveBrewery: (b: Brewery) => Promise<void>;
+  saveBrewery: (b: Brewery) => Promise<Brewery>;
 }
 
 const byName = (a: WaterProfile, b: WaterProfile) => a.name.localeCompare(b.name);
@@ -48,8 +48,7 @@ export async function migrateWaters(b: Brewery, store: WaterStore): Promise<Brew
     const firstSource = legacy.find((w) => !w.target);
     const rest: Brewery = { ...b, defaultWaterId: b.defaultWaterId ?? firstSource?.id };
     delete rest.waters;
-    await store.saveBrewery(rest);
-    return { ...rest, waters: stored.sort(byName) };
+    return { ...(await store.saveBrewery(rest)), waters: stored.sort(byName) };
   } catch {
     return { ...b, waters: [...stored, ...missing.filter((w) => !stored.some((s) => s.id === w.id))].sort(byName) };
   }

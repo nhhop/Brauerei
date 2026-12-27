@@ -10,7 +10,7 @@ import {
 import { ConfirmModal } from '../components/ConfirmModal';
 import type { Snapshot } from '../types';
 import { btnPrimary, btnSecondary, dialogFooter, dialogFrame, dialogScrim, dialogSheet, inp } from '../ui';
-import { Field, NumInput, OptNum, Select, TextInput, itemText, type Opt } from './recipe/fields';
+import { Field, NumInput, OptNum, Select, TextInput, itemText, missingItem, type Opt } from './recipe/fields';
 
 const num = (n: number) => String(n).replace('.', ',');
 
@@ -207,21 +207,21 @@ function FermenterDialog({ fermenter, snap, onSave, onClose }: {
       {connected && (
         <>
           <Field label="Regler">
-            <Select value={f.controller ?? ''} groups={[{ opts: optionsOf(snap?.controllers) }]}
+            <Select value={f.controller ?? ''} missing={missingItem(f.controller)} groups={[{ opts: optionsOf(snap?.controllers) }]}
               onChange={(v) => set({ controller: v || undefined })} />
           </Field>
           <Field label="Aktor">
-            <Select value={f.actuator ?? ''} groups={[{ opts: optionsOf(snap?.actuators) }]}
+            <Select value={f.actuator ?? ''} missing={missingItem(f.actuator)} groups={[{ opts: optionsOf(snap?.actuators) }]}
               onChange={(v) => set({ actuator: v || undefined })} />
           </Field>
         </>
       )}
       <Field label="Temperaturfühler">
-        <Select value={f.sensor ?? ''} groups={[{ opts: optionsOf(snap?.sensors) }]}
+        <Select value={f.sensor ?? ''} missing={missingItem(f.sensor)} groups={[{ opts: optionsOf(snap?.sensors) }]}
           onChange={(v) => set({ sensor: v || undefined })} />
       </Field>
       <Field label="Dichtesensor">
-        <Select value={f.densitySensor ?? ''} groups={[{ opts: optionsOf(snap?.sensors) }]}
+        <Select value={f.densitySensor ?? ''} missing={missingItem(f.densitySensor)} groups={[{ opts: optionsOf(snap?.sensors) }]}
           onChange={(v) => set({ densitySensor: v || undefined })} />
       </Field>
       {connected && (
