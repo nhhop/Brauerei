@@ -3265,3 +3265,10 @@ Erstes stabiles Release unter Arduino Core 3: `dev` → `main` über PR #132 (Co
 - **Installation am Waveshare AMOLED:** `POST /api/update/install` von `v0.7.0-rc.1-80-gdbfc3a4` auf `v0.9.1`, nach 74 s wieder da (`resetReason: sw`, WLAN −76 bis −83 dBm). UI-Dateien byte-gleich mit `webui-full.tar`, Einstellungen und alle Items unverändert; Rezepte, Sude und Brauanlage-Dokumente sind dort keine angelegt.
 - **Installation am Waveshare LCD-5B** (`brewcontrol-rectangle`, 192.168.178.93): von `v0.7.0-rc.1-75-ged758ff-dirty` auf `v0.9.1`. Der erste Versuch endete mit `no installable release (api.github.com: connection refused, …)`, das Board startete normal mit der alten Firmware; der zweite lief nach erneuter Update-Prüfung in 66 s durch. UI-Dateien byte-gleich mit `webui-full.tar`, Einstellungen unverändert, Items und Dokumente sind dort keine angelegt. Die Karte „Pixel-Shift“ fehlt unter „Gerätedisplay“ wie gewollt (`pixelShiftSupported: false`).
 - **Displays (Nutzer):** funktionieren an beiden Waveshare-Boards mit `v0.9.1`.
+
+## 2026-12-27 — PID nach Pause untersucht, kleine Nacharbeiten
+
+- **PID nach Pause:** Der in PLAN.md vorgeschlagene Fix (`lastTickMs_ = 0` in `applyEnabled(true)`) wäre auf dem Gerät wirkungslos: `PidEngine::update()` ignoriert dort `dtSeconds`, AutoTunePID misst die Zeit selbst. Simulation mit dem echten Library-Code (Commit wie in `library.json`): 5 K unter Soll, 10 min aus → genau ein Schritt mit Ausgang 1,0, danach wieder 0,253 wie vor der Pause. Praktisch harmlos, am Code nichts geändert.
+- **Dabei gefunden:** Die Anti-Windup-Begrenzung der Library klemmt das Fehlerintegral, nicht den I-Anteil; am simulierten Kessel bleiben je nach Totzeit 0,2–0,6 K Abweichung. Nur simuliert, am Gerät nicht gemessen. Zahlen und Lösungsweg in PLAN.md; Entscheidung nach dem Wasser-Testlauf.
+- **Einstellungsübersicht:** Die Beschreibung von „Gerätedisplay“ nennt statt „Pixel-Shift“ (am LCD-5B nicht vorhanden) jetzt „Helligkeit, Ausrichtung, Dimmen, Ausschalten“.
+- **PLAN.md:** Einträge zum LCD-5B und zum OTA-Fehlerpfad um das am 2026-12-26 Bestätigte gekürzt.

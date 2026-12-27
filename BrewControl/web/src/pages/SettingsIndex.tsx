@@ -31,7 +31,7 @@ const GROUPS: Group[] = [
     { href: '/settings/devices', icon: Cpu, title: 'Geräte', desc: 'Sensoren, Regler, Aktoren verwalten' },
     { href: '/settings/buses', icon: Cable, title: 'Bus-Schnittstellen', desc: 'I²C, OneWire, SPI: Pins festlegen, Busse scannen' },
     { href: '/settings/peripherals', icon: Microchip, title: 'Peripheriegeräte', desc: 'Bausteine am Bus, z. B. DAC für Analogausgänge' },
-    { href: '/settings/display', icon: Monitor, title: 'Gerätedisplay', desc: 'Dimmen, Ausschalten, Pixel-Shift' },
+    { href: '/settings/display', icon: Monitor, title: 'Gerätedisplay', desc: 'Helligkeit, Ausrichtung, Dimmen, Ausschalten' },
     { href: '/settings/energy', icon: BatteryMedium, title: 'Energiemanagement', desc: 'Batteriespannung' },
   ] },
   { title: 'Verbindungen', entries: [
